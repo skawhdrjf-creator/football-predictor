@@ -42,7 +42,7 @@ async function authenticate(k){
 async function call(path,params,force=false){
  const stamp=generation,cacheId=path+'?'+new URLSearchParams(params);
  if(!active())throw Error('API 미인증');
- const old=memory.get(cacheId);if(!force&&old&&Date.now()-old.at<900000)return old.promise;
+ const old=memory.get(cacheId),ttl=path==='fixtures'&&params.date?120000:900000;if(!force&&old&&Date.now()-old.at<ttl)return old.promise;
  // Cap requests made by this app; provider's actual quota may also include other devices/apps.
  const counter=load('football:v3:quota',{date:day(),count:0});if(counter.date!==day()){counter.date=day();counter.count=0}
  if(counter.count>=80)throw Error('이 기기의 일일 요청 제한 도달');
@@ -57,10 +57,10 @@ async function call(path,params,force=false){
   const data=await res.json();if(data.errors&&Object.keys(data.errors).length)throw Error('공급원 거절: 시즌·무료 플랜·요청 한도 확인');
   if(!Array.isArray(data.response))throw Error('응답 형식 오류');return data.response;
  }finally{clearTimeout(t)}})();
- memory.set(cacheId,{at:Date.now(),promise});return promise;
+ memory.set(cacheId,{at:Date.now(),promise});promise.catch(()=>{if(memory.get(cacheId)?.promise===promise)memory.delete(cacheId)});return promise;
 }
 const normalize=s=>root.ContextV3.norm(s).replace(/\bman utd\b/g,'manchester united').replace(/\bman city\b/g,'manchester city').replace(/\bspurs\b/g,'tottenham hotspur').replace(/\bwolves\b/g,'wolverhampton wanderers').replace(/\bnottingham forest\b/g,'nottingham forest');
-const matchName=(a,b)=>normalize(a)===normalize(b);
+const matchName=(a,b)=>normalize(a)===normalize(b)||root.Korean?.same(a,b);
 async function collect(m,force=false){
  const start=generation,id=ids[m.league];if(!active()||!id)return {error:'API 미연결 또는 리그 미지원'};
  const season=Number(m.date.slice(0,4))-(m.league.startsWith('en')||/^(es|de|it|fr|nl|pt)\./.test(m.league)?Number(m.date.slice(5,7))<7?1:0:0);
@@ -83,5 +83,27 @@ async function collect(m,force=false){
  return {fixture,ref:hit.fixture.referee||null,venue:hit.fixture.venue||null,injury,lineups,odds:movement,hStats,aStats,errors:r.filter(x=>x.status==='rejected').length};
  }catch(e){return {error:e.message==='Failed to fetch'?'연결 불가 (브라우저 CORS 또는 네트워크)':String(e.message||'조회 실패')}}
 }
-root.ProviderV3={authenticate,disconnect,active,collect};
+async function schedule(day,force=false){
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(day))throw Error('날짜를 확인하세요.');
+ const fixtures=await call('fixtures',{date:day,timezone:'Asia/Seoul'},force);
+ return fixtures.filter(x=>Number.isInteger(x.fixture?.id)&&x.teams?.home?.name&&x.teams?.away?.name);
+}
+async function confirmed(id,force=false){return call('fixtures/lineups',{fixture:id},force)}
+async function expected(item){
+ const stamp=generation,cutoff=Date.parse(item.fixture?.date),out=[];
+ if(!Number.isFinite(cutoff))return out;
+ for(const side of ['home','away']){
+  const team=item.teams?.[side];if(!team?.id)continue;
+  try{
+   const fixtures=await call('fixtures',{team:team.id,last:5,status:'FT'});
+   const prior=fixtures.filter(f=>f.fixture?.status?.short==='FT'&&Number.isFinite(Date.parse(f.fixture.date))&&Date.parse(f.fixture.date)<cutoff&&Date.parse(f.fixture.date)<Date.now()).sort((a,b)=>Date.parse(b.fixture.date)-Date.parse(a.fixture.date))[0];
+   if(!prior)continue;
+   const lineups=await call('fixtures/lineups',{fixture:prior.fixture.id,team:team.id});
+   const hit=lineups.find(x=>x.team?.id===team.id&&Array.isArray(x.startXI)&&x.startXI.length===11);
+   if(hit&&stamp===generation)out.push({side,date:prior.fixture.date,lineup:hit});
+  }catch(e){if(stamp===generation)out.push({side,error:String(e.message||'이전 선발 조회 실패')})}
+ }
+ return stamp===generation?out:[];
+}
+root.ProviderV3={authenticate,disconnect,active,collect,schedule,confirmed,expected,ids};
 })(globalThis);

@@ -4,7 +4,7 @@ const validScore = x => Array.isArray(x)&&x.length===2&&x.every(n=>Number.isInte
 const key = m => [m.league,m.date,m.home,m.away].join('|');
 function parse(data,league){
  if(!data || !Array.isArray(data.matches))throw Error('경기 파일 형식 오류');
- return data.matches.filter(m=>m&&typeof m.date==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(m.date)&&typeof m.team1==='string'&&typeof m.team2==='string'&&m.team1!==m.team2).map(m=>({league,date:m.date,home:m.team1,away:m.team2,score:validScore(m.score?.ft)?m.score.ft:null}));
+ return data.matches.filter(m=>m&&typeof m.date==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(m.date)&&typeof m.team1==='string'&&typeof m.team2==='string'&&m.team1!==m.team2).map(m=>({league,date:m.date,time:typeof m.time==='string'&&/^\d{2}:\d{2}$/.test(m.time)?m.time:null,home:m.team1,away:m.team2,score:validScore(m.score?.ft)?m.score.ft:null}));
 }
 function merge(arr){const map=new Map();for(const m of arr)map.set(key(m),m);return [...map.values()].sort((a,b)=>a.date.localeCompare(b.date))}
 function teamForm(rows,team,prior,venue){
