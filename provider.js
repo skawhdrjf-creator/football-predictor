@@ -109,12 +109,13 @@ async function collect(m,force=false){
 }
 async function schedule(day,force=false){
  if(!/^\d{4}-\d{2}-\d{2}$/.test(day))throw Error('날짜를 확인하세요.');
- const fixtures=await call('fixtures',{date:day,timezone:'Asia/Seoul'},force);
- return fixtures.filter(x=>Number.isInteger(x.fixture?.id)&&x.teams?.home?.name&&x.teams?.away?.name);
+ const fixtures=paid()?(await Promise.all([call('fixtures',{date:root.Korean.shiftDay(day,-1),timezone:'UTC'},force),call('fixtures',{date:day,timezone:'UTC'},force)])).flat():await call('fixtures',{date:day,timezone:'Asia/Seoul'},force);
+ return [...new Map(fixtures.filter(x=>Number.isInteger(x.fixture?.id)&&x.teams?.home?.name&&x.teams?.away?.name&&root.Korean.clock(x.fixture)===day).map(x=>[x.fixture.id,x])).values()];
+
 }
 async function confirmed(id,force=false){return call('fixtures/lineups',{fixture:id},force)}
 async function expected(item){
- const stamp=generation,cutoff=Date.parse(item.fixture?.date),out=[];
+ const stamp=generation,cutoff=root.Korean.epoch(item.fixture),out=[];
  if(!Number.isFinite(cutoff))return out;
  for(const side of ['home','away']){
   const team=item.teams?.[side];if(!team?.id)continue;
@@ -132,13 +133,11 @@ async function expected(item){
 async function leagueSeason(code,season,force=false){
  const id=ids[code],year=Number(String(season).slice(0,4));if(!id||!Number.isInteger(year))throw Error('리그 또는 시즌 미지원');
  const fixtures=await call('fixtures',{league:id,season:year,timezone:'Asia/Seoul'},force);
- const dt=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit'});
- const tm=new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
  const out=[];
  for(const x of fixtures){const f=x.fixture,h=x.teams?.home,a=x.teams?.away,s=f?.status?.short;
-  if(!Number.isInteger(f?.id)||!h?.name||!a?.name||h.name===a.name||!Number.isFinite(Date.parse(f.date))||['PST','CANC','ABD','AWD','WO','SUSP'].includes(s))continue;
-  const d=new Date(f.date),score=[x.goals?.home,x.goals?.away];
-  out.push({league:code,date:dt.format(d),time:s==='TBD'?null:tm.format(d),kickoff:s==='TBD'?null:f.date,home:h.name,away:a.name,score:s==='FT'&&root.Model.validScore(score)?score:null,fixtureId:f.id,apiStatus:s,source:'api'});
+  if(!Number.isInteger(f?.id)||!h?.name||!a?.name||h.name===a.name||!Number.isFinite(root.Korean.epoch(f))||['PST','CANC','ABD','AWD','WO','SUSP'].includes(s))continue;
+  const d=new Date(root.Korean.epoch(f)),score=[x.goals?.home,x.goals?.away];
+  out.push({league:code,date:root.Korean.clock(f),time:s==='TBD'?null:root.Korean.clock(f,'time'),kickoff:s==='TBD'?null:d.toISOString(),home:h.name,away:a.name,homeLogo:h.logo,awayLogo:a.logo,liveScore:root.Model.validScore(score)?score:null,elapsed:f.status?.elapsed,score:s==='FT'&&root.Model.validScore(score)?score:null,fixtureId:f.id,apiStatus:s,source:'api'});
  }
  return [...new Map(out.map(x=>[x.fixtureId,x])).values()];
 }

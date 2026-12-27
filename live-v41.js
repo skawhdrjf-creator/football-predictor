@@ -1,45 +1,55 @@
 'use strict';
 const Live41=(()=>{
 const playing=new Set(['1H','HT','2H','ET','BT','P','LIVE','INT']),finished=new Set(['FT','AET','PEN','AWD','WO']);
-const fmt=(dt,kind)=>{if(!Number.isFinite(Date.parse(dt)))return '미확인';return new Intl.DateTimeFormat(kind==='day'?'sv-SE':'ko-KR',kind==='day'?{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit'}:{timeZone:'Asia/Seoul',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date(dt))};
+const fmt=(dt,kind)=>Korean.clock(dt,kind);
 let entries=[],request=0,detailRev=0,current=null,source='none',loaded='',pending=false,auto=false;
 const list=$('liveList'),detail=$('liveDetail'),status=$('liveStatus');
 $('liveDate').value=date();
 for(const [id,n] of Object.entries(Korean.league)){const o=el('option',n);o.value=id;$('liveLeague').append(o)}
 function codeById(id){return Object.keys(ProviderV3.ids).find(k=>ProviderV3.ids[k]===id)}
-function fallback(day){source='public';entries=rows.filter(m=>m.date===day).map(m=>({public:true,m,league:{id:ProviderV3.ids[m.league],name:names[m.league]},teams:{home:{name:m.home},away:{name:m.away}},fixture:{id:Model.key(m),status:{short:Model.validScore(m.score)?'FT':m.date<date()?'UNKNOWN':'NS'}} ,goals:{home:m.score?.[0]??null,away:m.score?.[1]??null}}));}
-function matchesFilter(x){const l=$('liveLeague').value,f=$('liveFilter').value,s=x.fixture.status?.short;return(l==='all'||String(x.league?.id)===l)&&(f==='all'||f==='playing'&&!x.public&&playing.has(s)||f==='upcoming'&&(s==='NS'||s==='TBD')||f==='finished'&&finished.has(s))}
+function fallback(day){source='public';entries=rows.filter(m=>m.date===day&&m.source!=='api').map(m=>({public:true,m,league:{id:ProviderV3.ids[m.league],name:names[m.league]},teams:{home:{name:m.home},away:{name:m.away}},fixture:{id:Model.key(m),status:{short:Model.validScore(m.score)?'FT':m.date<date()?'UNKNOWN':'NS'}} ,goals:{home:m.score?.[0]??null,away:m.score?.[1]??null}}));}
+function matchesFilter(x){const l=$('liveLeague').value,f=$('liveFilter').value,s=x.fixture.status?.short;const q=$('liveSearch').value.trim().toLowerCase(),fav=$('liveFavorites').getAttribute('aria-pressed')==='true';return(!fav||arr('football:v43:liveFavorites').includes(String(x.fixture.id)))&&(!q||[x.teams.home.name,x.teams.away.name,kt(x.teams.home.name),kt(x.teams.away.name),leagueName(x)].join(' ').toLowerCase().includes(q))&&(l==='all'||String(x.league?.id)===l)&&(f==='all'||f==='playing'&&!x.public&&playing.has(s)||f==='upcoming'&&(s==='NS'||s==='TBD')||f==='finished'&&finished.has(s))}
 function scoreText(x){return Number.isInteger(x.goals?.home)&&Number.isInteger(x.goals?.away)?x.goals.home+' : '+x.goals.away:'– : –'}
-function timeText(x){return x.public?(x.m.time?'원본 '+x.m.time+' (시간대 미확인)':'시간 미확인'):x.fixture.status?.short==='TBD'?'시간 미정':fmt(x.fixture.date,'time')+' KST'}
-function leagueName(x){return Korean.league[x.league?.id]||x.league?.name||'리그 미확인'}
+function timeText(x){return x.public?'한국 시간 미확인':x.fixture.status?.short==='TBD'?'시간 미정':fmt(x.fixture,'time')+' KST'}
+function leagueName(x){return Korean.leagueName(x.league)}
+function paintDates(){const day=$('liveDate').value;const strip=$('dateStrip');strip.replaceChildren();for(let i=-2;i<=2;i++){const d=Korean.shiftDay(day,i);if(!d)continue;const b=el('button',null,'date-chip');b.append(el('small',d===date()?'오늘':'일월화수목금토'[new Date(d+'T12:00:00Z').getUTCDay()]+'요일'),el('strong',d.slice(5).replace('-','.')));b.setAttribute('aria-pressed',String(d===day));b.onclick=()=>{$('liveDate').value=d;refresh()};strip.append(b)}}
 function render(){
- list.replaceChildren();const filtered=entries.filter(matchesFilter).sort((a,b)=>String(a.fixture.date||a.m?.time||'').localeCompare(String(b.fixture.date||b.m?.time||'')));
- if(!filtered.length){list.append(el('p','조회된 경기 없음 · 리그/날짜/상태 또는 공급 범위 확인','muted'));return}
- list.append(el('p',filtered.length+'경기 · 최대 150개 표시','muted'));
- for(const x of filtered.slice(0,150)){const league=leagueName(x),b=el('button',null,'live-match');b.classList.toggle('is-live',!x.public&&playing.has(x.fixture.status?.short));const r=el('div',null,'live-match-top');r.append(el('small',league),el('small',timeText(x)));
- const t=el('div',null,'live-match-score');t.append(el('strong',kt(x.teams.home.name)),el('b',scoreText(x)),el('strong',kt(x.teams.away.name)));const s=x.fixture.status;const note=el('small',Korean.status(s?.short)+(!x.public&&playing.has(s?.short)&&Number.isFinite(s?.elapsed)?' · '+s.elapsed+'분':'')+(x.public?' · 공개 기록':' · API-Football'));b.append(r,t,note);b.onclick=()=>show(x);list.append(b)}
+ paintDates();list.replaceChildren();
+ const sel=$('liveLeague'),old=sel.value;const all=el('option','전체 리그');all.value='all';sel.replaceChildren(all);
+ const options=new Map(Object.entries(Korean.league));for(const x of entries)if(x.league?.id!=null)options.set(String(x.league.id),leagueName(x));for(const [id,n] of options){const o=el('option',n);o.value=id;sel.append(o)}sel.value=options.has(old)?old:'all';
+ const filtered=entries.filter(matchesFilter).sort((a,b)=>(Korean.epoch(a.fixture)||0)-(Korean.epoch(b.fixture)||0));
+ const totals=el('div',null,'list-summary');totals.append(el('strong',filtered.length+'경기'),el('small','진행 중 '+filtered.filter(x=>!x.public&&playing.has(x.fixture.status?.short)).length+' · 종료 '+filtered.filter(x=>finished.has(x.fixture.status?.short)).length));list.append(totals);
+ if(!filtered.length){list.append(el('p','조회된 경기 없음 · 날짜, 검색 또는 공급 범위 확인','muted'));return}
+ list.append(el('h3',$('liveDate').value+' ('+'일월화수목금토'[new Date($('liveDate').value+'T12:00:00Z').getUTCDay()]+')','date-divider'));
+ const favorites=new Set(arr('football:v43:liveFavorites'));
+ for(const x of filtered.slice(0,200)){const key=String(x.fixture.id),wrap=el('div',null,'match-wrap'),b=el('button',null,'live-match');b.classList.toggle('is-live',!x.public&&playing.has(x.fixture.status?.short));
+ const r=el('div',null,'match-meta');r.append(el('small',leagueName(x)),stateTag(x.fixture.status?.short,x.fixture.status?.elapsed),el('small',timeText(x)));
+ b.append(r,scoreRow(x.teams.home.name,x.teams.away.name,x.teams.home.logo,x.teams.away.logo,scoreText(x)));
+ const ht=x.score?.halftime;if(!x.public&&Number.isInteger(ht?.home)&&Number.isInteger(ht?.away))b.append(el('small','전반 '+ht.home+' : '+ht.away,'match-note'));
+ b.onclick=()=>show(x);const star=el('button',favorites.has(key)?'★':'☆','star'+(favorites.has(key)?' on':''));star.setAttribute('aria-label','관심 경기 변경');star.setAttribute('aria-pressed',String(favorites.has(key)));star.onclick=()=>{favorites.has(key)?favorites.delete(key):favorites.add(key);put('football:v43:liveFavorites',[...favorites]);render()};wrap.append(b,star);list.append(wrap)}
+ if(filtered.length>200)list.append(el('p','처음 200경기만 표시 · 리그 또는 팀 검색으로 좁혀보세요.','muted'));
 }
 async function refresh(force=false,keep=false){
- const day=$('liveDate').value;if(!day||pending&&keep)return;const token=++request;pending=true;$('liveRefresh').disabled=true;if(!keep){detailRev++;current=null;detail.replaceChildren(el('h2','경기 상세'),el('p','경기를 선택하세요.','muted'))}status.textContent='경기 정보 조회 중…';
+ const day=$('liveDate').value;if(!day||pending&&keep)return;const token=++request;pending=true;$('liveRefresh').disabled=true;if(!keep){$('live').classList.toggle('detail-open',false);detailRev++;current=null;detail.replaceChildren(el('h2','경기 상세'),el('p','경기를 선택하세요.','muted'))}status.textContent='경기 정보 조회 중…';
  try{
   if(!ProviderV3.active())throw Error('API 미인증 · 설정에서 키를 인증하세요.');
   const data=await ProviderV3.schedule(day,force);if(token!==request)return;
-  entries=data.filter(x=>fmt(x.fixture.date,'day')===day);source='api';loaded=day;
-  if(!entries.length){fallback(day);status.textContent='API 해당 날짜 응답 없음 · 무료 시즌/리그 제한 가능 · 선택 리그 공개 기록만 표시';}
+  entries=data.filter(x=>fmt(x.fixture,'day')===day);source='api';loaded=day;
+  if(!entries.length){fallback(day);status.textContent='API 해당 날짜 응답 없음 · 공급 범위 또는 경기 없음 · 선택 리그 공개 기록만 표시';}
   else status.textContent='API-Football · '+fmt(new Date().toISOString(),'time')+' KST 조회 · '+entries.length+'경기';
  }catch(e){if(token!==request)return;fallback(day);loaded=day;status.textContent=String(e.message||'API 조회 실패')+' · 선택 리그 공개 기록으로 대체 (라이브 아님)';}
- finally{if(token===request){pending=false;$('liveRefresh').disabled=false;render();if(keep&&current){const latest=entries.find(x=>x.fixture.id===current.fixture.id);if(latest){current=latest;const label=detail.querySelector('.live-detail-score');if(label)label.textContent=scoreText(latest)+' · '+Korean.status(latest.fixture.status?.short);}}}}
+ finally{if(token===request){pending=false;$('liveRefresh').disabled=false;render();if(keep&&current){const latest=entries.find(x=>x.fixture.id===current.fixture.id);if(latest){current=latest;const label=detail.querySelector('.score-number');if(label)label.textContent=scoreText(latest);const tag=detail.querySelector('.detail-meta .state-tag');if(tag){tag.textContent=stateTag(latest.fixture.status?.short,latest.fixture.status?.elapsed).textContent;tag.className=stateTag(latest.fixture.status?.short,latest.fixture.status?.elapsed).className;}}}}}
 }
 function pitch(box,lineup,title){
- const team=el('div',null,'lineup-card');team.append(el('h3',title+' · '+kt(lineup.team?.name)),el('p',(lineup.formation||'포메이션 미확인')+' / 감독 '+(lineup.coach?.name||'미확인'),'muted'));
+ const team=el('div',null,'lineup-card');team.append(el('h3',title+' · '+kt(lineup.team?.name)),el('p',(lineup.formation||'포메이션 미확인')+' / 감독 '+Korean.person(lineup.coach?.name),'muted'));
  const players=(lineup.startXI||[]).map(x=>x.player).filter(x=>x&&x.name);const pitch=el('div',null,'pitch');const groups=new Map();
  for(const p of players){const grid=String(p.grid||'').match(/^(\d+):(\d+)$/);if(grid){const k=Number(grid[1]);if(!groups.has(k))groups.set(k,[]);groups.get(k).push({p,position:Number(grid[2])})}}
- if(players.length&&players.length===Array.from(groups.values()).flat().length){for(const [k,ps] of [...groups].sort((a,b)=>a[0]-b[0])){const r=el('div',null,'pitch-row');for(const {p} of ps.sort((a,b)=>a.position-b.position)){const pbox=el('div',null,'pitch-player');pbox.append(el('b',p.number==null?'–':String(p.number)),el('small',p.name));r.append(pbox)}pitch.append(r)}team.append(pitch)}
- const l=el('div',null,'lineup-list');for(const p of players)l.append(el('div',((p.number??'–')+' · '+({G:'골키퍼',D:'수비',M:'미드필더',F:'공격'}[p.pos]||'포지션 미확인')+' · '+p.name),'game'));team.append(l);box.append(team)
+ if(players.length&&players.length===Array.from(groups.values()).flat().length){for(const [k,ps] of [...groups].sort((a,b)=>a[0]-b[0])){const r=el('div',null,'pitch-row');for(const {p} of ps.sort((a,b)=>a.position-b.position)){const pbox=el('div',null,'pitch-player');pbox.append(el('b',p.number==null?'–':String(p.number)),el('small',Korean.person(p.name)));r.append(pbox)}pitch.append(r)}team.append(pitch)}
+ const l=el('div',null,'lineup-list');for(const p of players)l.append(el('div',((p.number??'–')+' · '+({G:'골키퍼',D:'수비',M:'미드필더',F:'공격'}[p.pos]||'포지션 미확인')+' · '+Korean.person(p.name)),'game'));team.append(l);box.append(team)
 }
 function show(x){
- current=x;const rev=++detailRev;detail.replaceChildren(el('h2',kt(x.teams.home.name)+' 대 '+kt(x.teams.away.name)),el('p',timeText(x)+' · '+leagueName(x),'muted'),el('div',scoreText(x)+' · '+Korean.status(x.fixture.status?.short),'live-detail-score'));
- const candidates=x.public?[x.m]:rows.filter(m=>m.league===codeById(x.league?.id)&&Math.abs(ModelV3.days(m.date,fmt(x.fixture.date,'day')))<=1&&Korean.same(m.home,x.teams.home.name)&&Korean.same(m.away,x.teams.away.name));const m=candidates.length===1?candidates[0]:null;
+ current=x;const rev=++detailRev;detailHeader($('live'),detail,x.teams.home.name,x.teams.away.name,x.teams.home.logo,x.teams.away.logo,scoreText(x),$('liveDate').value+' · '+timeText(x)+' · '+leagueName(x),stateTag(x.fixture.status?.short,x.fixture.status?.elapsed));
+ const candidates=x.public?[x.m]:rows.filter(m=>m.league===codeById(x.league?.id)&&Math.abs(ModelV3.days(m.date,fmt(x.fixture,'day')))<=1&&Korean.same(m.home,x.teams.home.name)&&Korean.same(m.away,x.teams.away.name));const m=candidates.length===1?candidates[0]:null;
  const code=codeById(x.league?.id);
  if(m||(!x.public&&ProviderV3.paid()&&code)){const b=el('button','통계 분석 보기','primary');b.onclick=async()=>{
   document.querySelector('[data-tab="fixtures"]').click();
@@ -49,7 +59,7 @@ function show(x){
   if(hit){showAnalysis(hit);renderMatches()}else{$('emptyAnalysis').hidden=false;$('emptyAnalysis').textContent='선택 경기의 최신 리그 기록이 충분하지 않습니다. 공급원 조회 상태를 확인하세요.'}
  };detail.append(b)}
  if(!m&&!x.public&&!code)detail.append(el('p','이 대회는 실시간 경기 정보만 제공하며 통계 예측 모델의 지원 리그에는 아직 포함되지 않습니다.','muted'));
- if(x.public){detail.append(el('p','공개 기록에는 실시간 점수·확정 선발이 없습니다. API에서 제공되는 경기를 선택하세요.','muted'));return}
+ if(x.public){detail.append(el('p','공개 기록의 원본 날짜는 한국 시간으로 검증되지 않았으며 실시간 점수·확정 선발이 없습니다.','muted'));return}
  const official=el('div',null,'lineup-wrap'),pred=el('div',null,'lineup-wrap');detail.append(el('h3','확정 선발 명단'),official,el('h3','예상 선발 명단'),pred);
  const loadOfficial=el('button','공식 선발 조회'),loadPred=el('button','직전 경기 선발 기반 예상 조회');
  official.append(el('p','공급원에서 선발 11명을 제공하는 경우 확인할 수 있습니다.','muted'),loadOfficial);
@@ -78,10 +88,10 @@ function renderDetails(box,x,result){
  if(!n)box.append(el('p',stats?'공급원 통계 미제공':'통계 조회 실패','muted'));
  box.append(el('h3','주요 경기 이벤트'));
  const types={Goal:'득점',Card:'카드',subst:'교체',Var:'VAR',VAR:'VAR'};
- for(const e of (events||[]).slice(0,100)){const time=Number.isFinite(e.time?.elapsed)?e.time.elapsed+(e.time.extra?'+'+e.time.extra:'')+'분':'시각 미확인';box.append(el('p',time+' · '+(types[e.type]||e.type||'이벤트')+' · '+kt(e.team?.name)+' · '+(e.player?.name||'선수 미확인')+(e.detail?' ('+e.detail+')':''),'game'))}
+ for(const e of (events||[]).slice(0,100)){const time=Number.isFinite(e.time?.elapsed)?e.time.elapsed+(e.time.extra?'+'+e.time.extra:'')+'분':'시각 미확인';box.append(el('p',time+' · '+(types[e.type]||e.type||'이벤트')+' · '+kt(e.team?.name)+' · '+Korean.person(e.player?.name)+(e.detail?' ('+Korean.term(e.detail)+')':''),'game'))}
  if(!events?.length)box.append(el('p',events?'이벤트 미제공':'이벤트 조회 실패','muted'));
  box.append(el('h3','부상 · 결장자'));
- for(const e of (injuries||[]).slice(0,100))box.append(el('p',kt(e.team?.name)+' · '+(e.player?.name||'선수 미확인')+' · '+(e.player?.reason||e.player?.type||'사유 미확인'),'game'));
+ for(const e of (injuries||[]).slice(0,100))box.append(el('p',kt(e.team?.name)+' · '+Korean.person(e.player?.name)+' · '+Korean.term(e.player?.reason||e.player?.type||'사유 미확인'),'game'));
  if(!injuries?.length)box.append(el('p',injuries?'공급원 등록 정보 없음 (결장자 없음으로 단정할 수 없음)':'결장자 조회 실패','muted'));
 }
 function formGraph(box,p,m){
@@ -90,9 +100,9 @@ function formGraph(box,p,m){
  const legend=el('div',null,'row');const g=el('small','● 득점');g.style.color='#56e0a4';const a=el('small','● 실점');a.style.color='#81b7fd';legend.append(g,a);section.append(legend);box.append(section)
 }
 function shift(n){const d=new Date($('liveDate').value+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+n);$('liveDate').value=d.toISOString().slice(0,10);refresh()}
-$('prevDay').onclick=()=>shift(-1);$('nextDay').onclick=()=>shift(1);$('todayLive').onclick=()=>{$('liveDate').value=date();refresh()};$('liveDate').onchange=()=>refresh();$('liveLeague').onchange=render;$('liveFilter').onchange=render;$('liveRefresh').onclick=()=>refresh(true);
+$('prevDay').onclick=()=>shift(-1);$('nextDay').onclick=()=>shift(1);$('todayLive').onclick=()=>{$('liveDate').value=date();refresh()};$('liveDate').onchange=()=>refresh();$('liveLeague').onchange=render;$('liveFilter').onchange=render;$('liveSearch').oninput=render;$('liveFavorites').onclick=()=>{const b=$('liveFavorites'),v=b.getAttribute('aria-pressed')!=='true';b.setAttribute('aria-pressed',String(v));b.textContent=v?'★ 관심':'☆ 관심';render()};$('liveRefresh').onclick=()=>refresh(true);
 $('liveAuto').onclick=()=>{auto=!auto;$('liveAuto').setAttribute('aria-pressed',String(auto));$('liveAuto').textContent=auto?'자동 갱신 켜짐 · 2분':'자동 갱신 꺼짐';if(auto&&$('liveDate').value===date()&&ProviderV3.active())refresh(false,true)};
-setInterval(()=>{if(auto&&!document.hidden&&!$('live').hidden&&$('liveDate').value===date()&&ProviderV3.active()&&entries.some(x=>!x.public&&(playing.has(x.fixture.status?.short)||x.fixture.status?.short==='NS'&&Math.abs(Date.parse(x.fixture.date)-Date.now())<30*60000)))refresh(true,true)},120000);
-function reset(){request++;detailRev++;loaded='';pending=false;entries=[];current=null;list.replaceChildren();detail.replaceChildren(el('h2','경기 상세'));status.textContent='날짜별 경기 조회 대기';$('liveRefresh').disabled=false}
+setInterval(()=>{if(auto&&!document.hidden&&!$('live').hidden&&$('liveDate').value===date()&&ProviderV3.active()&&entries.some(x=>!x.public&&(playing.has(x.fixture.status?.short)||x.fixture.status?.short==='NS'&&Math.abs(Korean.epoch(x.fixture)-Date.now())<30*60000)))refresh(true,true)},120000);
+function reset(){$('live').classList.toggle('detail-open',false);request++;detailRev++;loaded='';pending=false;entries=[];current=null;list.replaceChildren();detail.replaceChildren(el('h2','경기 상세'));status.textContent='날짜별 경기 조회 대기';$('liveRefresh').disabled=false}
 return {open(){if(loaded!==$('liveDate').value)refresh();else render()},goToDate(d){$('liveDate').value=d;loaded=''},reset,formGraph};
 })();globalThis.Live41=Live41;

@@ -4,7 +4,7 @@ const E=(tag,t,cls)=>{const x=document.createElement(tag);if(t!=null)x.textConte
 const missing='미확인 · 예측 미반영';
 function item(box,k,v){const d=E('div',null,'context-row');d.append(E('strong',k),E('div',v||missing,'muted'));box.append(d)}
 const val=x=>Number.isFinite(x)?String(x):'미확인';
-const formatLineup=x=>Array.isArray(x)&&x.length?x.map(y=>(root.Korean.team(y.team?.name||'팀'))+' · '+(y.formation||'전술 미확인')+' · '+(y.coach?.name||'감독 미확인')+' / '+(y.startXI||[]).map(p=>p.player?.name).filter(Boolean).join(', ')).join('\n'):null;
+const formatLineup=x=>Array.isArray(x)&&x.length?x.map(y=>(root.Korean.team(y.team?.name||'팀'))+' · '+(y.formation||'전술 미확인')+' · '+root.Korean.person(y.coach?.name)+' / '+(y.startXI||[]).map(p=>p.player?.name).filter(Boolean).map(root.Korean.person).join(', ')).join('\n'):null;
 function showFactors(box,p,m){
  box.append(E('h3','전력·일정 변수'));
  const f=E('div',null,'context-grid');
@@ -20,7 +20,7 @@ function renderPublic(box,c,m){
  item(box,'원정 이동 거리',c.distance===null?missing:c.awayCity+' → '+c.homeCity+' 약 '+c.distance+'km (도시 중심 직선 거리 · 실제 이동 경로 아님)');
  const w=c.weather;item(box,'날씨 · 경기일 일별 예보',w?'최저 '+val(w.min)+'°C / 최고 '+val(w.max)+'°C · 강수 '+val(w.rain)+'mm · 최대 풍속 '+val(w.wind)+'km/h · '+w.date+' / Open-Meteo · 킥오프 시각 예보 아님':(m.score?'과거 날씨 미연동':'예보 범위 밖 또는 공급원 미확인'));
  item(box,'경기장 고도 / 잔디 / 실제 이동 / 시차',missing);
- const historical=[['홈',h.home],['원정',h.away]].map(([side,x])=>x.latestLineup?side+' '+x.latestLineup.date+' 실제 선발: '+x.latestLineup.players.join(', '):side+' 과거 선발 미확인').join('\n');
+ const historical=[['홈',h.home],['원정',h.away]].map(([side,x])=>x.latestLineup?side+' '+x.latestLineup.date+' 실제 선발: '+x.latestLineup.players.map(root.Korean.person).join(', '):side+' 과거 선발 미확인').join('\n');
  item(box,'경기일 이전 마지막 확인 선발 (현재 선발 아님)',historical);
  const exact=h.lineup?.map((x,i)=>(i?'원정':'홈')+': '+(x.starter||[]).map(p=>p.name).filter(Boolean).join(', ')).join('\n');item(box,'해당 경기 기록 선발',exact||missing);
  item(box,'해당 경기 심판 / 과거 카드 통계',h.ref?h.ref+(h.refStats?' · 과거 '+h.refStats.n+'경기, 경기당 경고 '+h.refStats.y.toFixed(1)+' / 퇴장 '+h.refStats.r.toFixed(1):' · 과거 표본 부족'):missing);
@@ -30,7 +30,7 @@ function renderProvider(box,p){
  box.replaceChildren(E('h3','API-Football · 추가 데이터'));
  if(p.error){box.append(E('p',p.error,'error'));for(const k of ['결장자','선발·감독·전술','심판','실제 xG','배당률/변동'])item(box,k,missing);return}
  item(box,'경기장 / 심판',[p.venue?.name,p.venue?.city,p.ref].filter(Boolean).join(' · '));
- const injury=p.injury?.map(x=>(root.Korean.team(x.team?.name||''))+' '+(x.player?.name||'')+' · '+[x.player?.type,x.player?.reason].filter(Boolean).join(' / ')).join('\n');
+ const injury=p.injury?.map(x=>(root.Korean.team(x.team?.name||''))+' '+root.Korean.person(x.player?.name)+' · '+[x.player?.type,x.player?.reason].filter(Boolean).map(root.Korean.term).join(' / ')).join('\n');
  item(box,'결장·부상 정보',injury||'공급 응답에 확인된 항목 없음 (결장자 없음으로 확정하지 않음)');
  item(box,'선발 / 감독 / 포메이션',formatLineup(p.lineups)||missing);
  item(box,'감독·심판 성향','실제 포메이션/심판 명단만 제공. 감독 전술 이력 및 심판 성향은 통계 표본이 없으면 미확인.');
