@@ -40,16 +40,22 @@ async function loadLeague(code,force=false){
   if(data[0].rows.length)return {rows:Model.merge(data.flatMap(x=>x.rows)),data,seasons,api:true};
   warning=results[0].status==='rejected'?String(results[0].reason?.message||'조회 실패'):'최신 시즌 API 응답 없음';
  }
+ if(globalThis.Free46&&Free46.active()&&Free46.supports(code)){
+  const results=await Promise.allSettled(seasons.map(s=>Free46.leagueSeason(code,s,force)));
+  const data=results.map(x=>x.status==='fulfilled'&&x.value.length?{rows:x.value,state:'fd'}:{rows:[],state:'missing'});
+  if(data[0].rows.length)return {rows:Model.merge(data.flatMap(x=>x.rows)),data,seasons,fd:true,warning:warning?'API-Football 실패 후 무료 공급원 사용':undefined};
+  warning=results[0].status==='rejected'?String(results[0].reason?.message||'무료 API 조회 실패'):'무료 API 최신 시즌 미제공';
+ }
  const data=await Promise.all(seasons.map(s=>fetchSeason(code,s,force)));return {rows:Model.merge(data.flatMap(x=>x.rows)),data,seasons,warning};
 }
 async function refresh(force=false){
- const id=++seq,code=$('league').value;busy=true;put(cacheKey+'league',code);$('refresh').disabled=true;$('status').textContent=ProviderV3.paid()?'최신 API 경기 기록 불러오는 중…':'공개 경기 기록 불러오는 중…';$('analysis').hidden=true;$('fixtures').classList.toggle('detail-open',false);selected=null;rows=[];$('emptyAnalysis').hidden=false;$('matches').replaceChildren();$('testResult').replaceChildren();$('compareResult').replaceChildren();$('testLeague').textContent=names[code];
+ const id=++seq,code=$('league').value;busy=true;put(cacheKey+'league',code);$('refresh').disabled=true;$('status').textContent=(ProviderV3.paid()||globalThis.Free46?.active())?'최신 API 경기 기록 불러오는 중…':'공개 경기 기록 불러오는 중…';$('analysis').hidden=true;$('fixtures').classList.toggle('detail-open',false);selected=null;rows=[];$('emptyAnalysis').hidden=false;$('matches').replaceChildren();$('testResult').replaceChildren();$('compareResult').replaceChildren();$('testLeague').textContent=names[code];
  const result=await loadLeague(code,force);
  if(id!==seq)return;
  rows=result.rows;busy=false;$('refresh').disabled=false;
  const available=result.data.filter(x=>x.rows.length),latest=rows.filter(x=>Model.validScore(x.score)&&x.date<date()).at(-1)?.date;
- $('status').textContent=available.length? (result.api?'API-Football · ':'공개 기록 · ')+'수집 '+rows.length+'경기 · 최신 결과 '+(latest||'없음')+' · '+result.seasons.map((s,i)=>s+' '+({api:'API-Football',online:'온라인',cache:'캐시',stale:'이전 저장본',missing:'미제공'}[result.data[i].state])).join(' / '):'공급원이 해당 리그를 제공하지 않거나 연결에 실패했습니다. 다른 리그를 선택하거나 다시 시도하세요.';
- if(result.warning)$('status').textContent+=' · API 조회 실패: '+result.warning+' · 공개 기록으로 대체';
+ $('status').textContent=available.length? (result.api?'API-Football · ':result.fd?'Football-data.org · 무료 지연 점수 · ':'공개 기록 · ')+'수집 '+rows.length+'경기 · 최신 결과 '+(latest||'없음')+' · '+result.seasons.map((s,i)=>s+' '+({api:'API-Football',fd:'무료 API',online:'온라인',cache:'캐시',stale:'이전 저장본',missing:'미제공'}[result.data[i].state])).join(' / '):'공급원이 해당 리그를 제공하지 않거나 연결에 실패했습니다. 다른 리그를 선택하거나 다시 시도하세요.';
+ if(result.warning)$('status').textContent+=' · '+result.warning+(result.fd?'':' · 공개 기록으로 대체');
  const gap=latest?ModelV3.days(date(),latest):null;if(gap!==null&&gap>14){$('status').textContent+=' · 주의: 최근 결과가 '+gap+'일 전입니다. 시즌 휴식 또는 데이터 지연.';} $('status').className=!available.length||gap>14||result.warning?'error':'muted';renderMatches();
  reconcile(code,rows);renderRecords();if(globalThis.V4)V4.refresh();return rows;
 }
@@ -62,8 +68,8 @@ function renderMatches(){
  if(!matches.length){box.append(el('p',busy?'데이터 확인 중…':'조건에 맞는 경기 데이터가 없습니다. 검색 또는 기간을 변경하세요.','muted'));return}
  box.append(el('small',matches.length+'경기 · 최대 80개 표시'));let lastDay='';
  for(const m of matches.slice(0,80)){if(lastDay!==m.date){lastDay=m.date;box.append(el('h3',m.date+' ('+'일월화수목금토'[new Date(m.date+'T12:00:00Z').getUTCDay()]+')','date-divider'))}const wrap=el('div',null,'match-wrap'),b=el('button',null,'match'),k=Model.key(m);b.classList.toggle('selected',Boolean(selected?.m&&Model.key(selected.m)===k));
- const s=m.source==='api'?m.apiStatus:Model.validScore(m.score)?'FT':m.date<today?'UNKNOWN':'NS';
- const head=el('div',null,'match-meta');head.append(el('small',names[m.league]),stateTag(s,m.elapsed),el('small',m.source==='api'?(m.time?m.time+' KST':'시간 미정'):'한국 시간 미확인'));
+ const s=['api','fd'].includes(m.source)?m.apiStatus:Model.validScore(m.score)?'FT':m.date<today?'UNKNOWN':'NS';
+ const head=el('div',null,'match-meta');head.append(el('small',names[m.league]),stateTag(s,m.elapsed),el('small',['api','fd'].includes(m.source)?(m.time?m.time+' KST':'시간 미정'):'한국 시간 미확인'));
  const score=m.liveScore||m.score;const row=scoreRow(m.home,m.away,m.homeLogo,m.awayLogo,Model.validScore(score)?score.join(' : '):'– : –');
  // Preserve a compact, clearly labelled model estimate, never odds or a live probability.
  b.append(head,row);if(globalThis.Domestic45){const domestic=Domestic45.mini(m,null);if(domestic)b.append(domestic)}if(period!=='past'&&!m.score&&s==='NS'){const p=ModelV3.predict(rows,m);if(p)b.append(el('small','모델 예상 승무패','prediction-label'),predictionStrip(p))}
@@ -77,7 +83,7 @@ function probabilityCard(box,p){
  const r=el('div',null,'row');r.append(el('strong','오버 2.5 '+pct(p.over)),el('strong','언더 2.5 '+pct(p.under)));const meter=el('div',null,'meter'),fill=el('i');fill.style.width=pct(p.over);meter.append(fill);box.append(r,meter);
 }
 function showAnalysis(m){
- const box=$('analysis');$('emptyAnalysis').hidden=true;box.hidden=false;detailHeader($('fixtures'),box,m.home,m.away,m.homeLogo,m.awayLogo,Model.validScore(m.liveScore||m.score)?(m.liveScore||m.score).join(' : '):'– : –',m.date+' · '+(m.source==='api'?(m.time||'시간 미정')+' KST':'한국 시간 미확인')+' · '+names[m.league],stateTag(m.apiStatus||(m.score?'FT':'NS'),m.elapsed));
+ const box=$('analysis');$('emptyAnalysis').hidden=true;box.hidden=false;detailHeader($('fixtures'),box,m.home,m.away,m.homeLogo,m.awayLogo,Model.validScore(m.liveScore||m.score)?(m.liveScore||m.score).join(' : '):'– : –',m.date+' · '+(['api','fd'].includes(m.source)?(m.time||'시간 미정')+' KST':'한국 시간 미확인')+' · '+names[m.league],stateTag(m.apiStatus||(m.score?'FT':'NS'),m.elapsed));
  const p=ModelV3.predict(rows,m);selected={m,p};if(!p){box.append(el('p','과거 경기 수가 부족해 분석할 수 없습니다. 최소 리그 30경기와 팀별 3경기가 필요합니다.','error'));if(globalThis.Report44)Report44.attach(box,m,rows,Report44.itemFor(m),()=>selected?.m===m);if(innerWidth<=1050)box.scrollIntoView({behavior:'smooth',block:'start'});return}
  box.append(el('h3','승무패 · 예상 득점','detail-section-title'));probabilityCard(box,p);
  box.append(el('p','리그 '+p.training+'경기 · 최근 5·10·20경기 · 리그 평균 및 일정 보정','muted'));
@@ -114,5 +120,5 @@ $('apiConnect').onclick=async()=>{
  if(result.ok){if(globalThis.Live41)Live41.reset();const info=el('p','플랜: '+result.plan+' · 인증 시점 사용량 '+(result.used??'미확인')+' / '+(result.limit??'미확인')+'회','muted');$('apiQuota').append(info,el('p',result.paid?'유료 구독 확인 · 최신 리그 데이터 및 경기 센터 연결 활성화':'무료 또는 제한 구독 · 최신 시즌 접근 제한 가능',result.paid?'ok':'muted'),el('small','이 앱의 일일 안전 한도 '+result.appLimit+'회 · 실제 공급원 사용량은 다른 앱과 합산될 수 있습니다.'));refresh(true)}else{if(globalThis.Live41)Live41.reset();refresh()}
 };
 $('apiDisconnect').onclick=()=>{authAttempt++;ProviderV3.disconnect();if(globalThis.Live41)Live41.reset();$('apiStatus').className='muted';$('apiStatus').textContent='연결 해제';$('apiKey').value='';$('apiQuota').replaceChildren();$('apiConnect').disabled=false;refresh()};
-legacyTeams();renderRecords();if(globalThis.Domestic45)Domestic45.bind();refresh();setInterval(()=>{if(navigator.onLine&&!document.hidden&&!busy&&!selected)refresh()},15*60*1000);
+legacyTeams();renderRecords();if(globalThis.Domestic45)Domestic45.bind();if(globalThis.Free46)Free46.bind();refresh();setInterval(()=>{if(navigator.onLine&&!document.hidden&&!busy&&!selected)refresh()},15*60*1000);
 if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js').catch(()=>{});
