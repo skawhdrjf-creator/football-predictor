@@ -14,6 +14,23 @@ function allowRequest(){
  if(requestTimes.length>=10)throw Error('분당 요청 제한 도달 · 1분 후 다시 시도하세요.');
  requestTimes.push(now);
 }
+// Translate only known error categories. Never render raw provider messages because they may include private fields.
+function describeError(errors){
+ const entries=typeof errors==='string'?[['error',errors]]:Object.entries(errors||{});
+ const codes=entries.map(([k])=>String(k).toLowerCase()).join(' ');
+ const body=entries.map(([,v])=>typeof v==='string'?v:'').join(' ').toLowerCase();
+ const text=codes+' '+body;
+ if(/rate.?limit|too many|per minute|minute limit/.test(text))return '분당 요청 제한 · 1분 후 다시 조회하세요.';
+ if(/quota|daily limit|requests limit|request limit|requests.*remaining|requests.*exhausted|\brequests\b/.test(codes+' '+body))return '요청 한도 제한 · 공식 대시보드의 사용량을 확인하세요.';
+ if(/plan|subscription|season.*(access|available|allow)|free.*season/.test(text)){
+  const years=[...new Set((body.match(/\b20[0-9]{2}\b/g)||[]))].slice(0,6);
+  return '무료 플랜 또는 시즌 접근 제한'+(years.length?' · 공급원 안내 연도: '+years.join(', '):'')+' · 인증 자체와는 별개입니다.';
+ }
+ if(/token|key|auth|credential/.test(text))return 'API 인증 거절 · 설정에서 키를 다시 인증하세요.';
+ if(/season/.test(text))return '시즌 요청 미지원 · 해당 시즌의 공급 범위를 확인하세요.';
+ if(/league|fixture|parameter|date|timezone/.test(text))return '경기 조회 조건 또는 공급 범위 제한 · 다른 날짜/리그를 확인하세요.';
+ return 'API 데이터 요청 거절 · 공식 대시보드에서 플랜과 요청량을 확인하세요.';
+}
 async function authenticate(k){
  disconnect();const stamp=generation;const candidate=String(k||'').trim();
  if(!candidate)return {ok:false,error:'API 키를 입력하세요.'};
@@ -53,8 +70,10 @@ async function call(path,params,force=false){
  const promise=(async()=>{const c=new AbortController(),t=setTimeout(()=>c.abort(),9000);try{
   const res=await fetch('https://v3.football.api-sports.io/'+cacheId,{headers:{'x-apisports-key':key},signal:c.signal,cache:'no-store'});
   if(stamp!==generation)throw Error('연결 변경');
+  if(res.status===429)throw Error('공급원 요청 한도 제한 · 잠시 후 조회하거나 대시보드 사용량 확인');
+  if(res.status===401||res.status===403)throw Error('공급원 접근 거절 (HTTP '+res.status+') · 인증 또는 플랜 권한 확인');
   if(!res.ok)throw Error('공급원 HTTP '+res.status);
-  const data=await res.json();if(data.errors&&Object.keys(data.errors).length)throw Error('공급원 거절: 시즌·무료 플랜·요청 한도 확인');
+  const data=await res.json();if(data.errors&&Object.keys(data.errors).length)throw Error(describeError(data.errors));
   if(!Array.isArray(data.response))throw Error('응답 형식 오류');return data.response;
  }finally{clearTimeout(t)}})();
  memory.set(cacheId,{at:Date.now(),promise});promise.catch(()=>{if(memory.get(cacheId)?.promise===promise)memory.delete(cacheId)});return promise;
@@ -105,5 +124,5 @@ async function expected(item){
  }
  return stamp===generation?out:[];
 }
-root.ProviderV3={authenticate,disconnect,active,collect,schedule,confirmed,expected,ids};
+root.ProviderV3={authenticate,disconnect,active,collect,schedule,confirmed,expected,ids,describeError};
 })(globalThis);

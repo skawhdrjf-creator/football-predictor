@@ -60,5 +60,5 @@ $('prevDay').onclick=()=>shift(-1);$('nextDay').onclick=()=>shift(1);$('todayLiv
 $('liveAuto').onclick=()=>{auto=!auto;$('liveAuto').setAttribute('aria-pressed',String(auto));$('liveAuto').textContent=auto?'자동 갱신 켜짐 · 2분':'자동 갱신 꺼짐';if(auto&&$('liveDate').value===date()&&ProviderV3.active())refresh(false,true)};
 setInterval(()=>{if(auto&&!document.hidden&&!$('live').hidden&&$('liveDate').value===date()&&ProviderV3.active()&&entries.some(x=>!x.public&&(playing.has(x.fixture.status?.short)||x.fixture.status?.short==='NS'&&Math.abs(Date.parse(x.fixture.date)-Date.now())<30*60000)))refresh(true,true)},120000);
 function reset(){request++;detailRev++;loaded='';pending=false;entries=[];current=null;list.replaceChildren();detail.replaceChildren(el('h2','경기 상세'));status.textContent='날짜별 경기 조회 대기';$('liveRefresh').disabled=false}
-return {open(){if(loaded!==$('liveDate').value)refresh();else render()},reset,formGraph};
+return {open(){if(loaded!==$('liveDate').value)refresh();else render()},goToDate(d){$('liveDate').value=d;loaded=''},reset,formGraph};
 })();globalThis.Live41=Live41;

@@ -18,7 +18,7 @@ for(const [k,n] of leagues){const o=el('option',n);o.value=k;$('league').append(
 $('league').value=names[get(cacheKey+'league','en.1')]?get(cacheKey+'league','en.1'):'en.1';
 async function fetchSeason(code,season,force){
  const k=cacheKey+code+':'+season,old=get(k,null);
- if(!force&&old?.rows?.length&&Date.now()-old.at<15*60*1000)return {...old,state:'cache'};
+ if(!force&&old?.rows?.length&&Object.hasOwn(old.rows[0],'time')&&Date.now()-old.at<15*60*1000)return {...old,state:'cache'};
  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),10000);
  try{const res=await fetch(source+season+'/'+code+'.json',{cache:'no-cache',signal:controller.signal});
  if(!res.ok)throw Error('HTTP '+res.status);
@@ -62,7 +62,7 @@ function showAnalysis(m){
  for(const [team,f] of [[m.home,p.home],[m.away,p.away]]){const a=el('div');a.append(el('strong',kt(team)),el('p','최근 '+f.count+'경기 반영 · 최근 5경기','muted'));for(const g of f.games)a.append(el('div',g.date.slice(5)+' '+g.venue+' '+kt(g.opponent)+' '+g.score+' '+g.result,'game'));form.append(a)}box.append(form);V4.distribution(box,p);if(globalThis.Live41)Live41.formGraph(box,p,m);
  if(m.score){box.append(el('p','실제 결과 '+m.score.join(' : ')+' · 과거 재계산 (사전 예측 아님)','ok'))}
  const b=el('button','사전 예측 기록 저장','primary');b.disabled=m.date<=date()||!!m.score;b.onclick=()=>{const records=arr(cacheKey+'records');if(records.some(x=>x.id===Model.key(m))){b.textContent='이미 저장된 예측';return}records.unshift({id:Model.key(m),match:m,pred:p,savedAt:new Date().toISOString(),savedDay:date(),actual:null});b.textContent=put(cacheKey+'records',records.slice(0,500))?'저장 완료':'저장 공간 부족';renderRecords()};box.append(b);
- UIV3.mount(box,p,m,seasonPaths(m.league),date(),()=>selected?.m===m);
+ const liveLink=el('button','날짜별 실시간 경기 확인','primary');liveLink.onclick=()=>{if(globalThis.Live41)Live41.goToDate(m.date);document.querySelector('[data-tab=live]').click()};box.append(liveLink);UIV3.mount(box,p,m,seasonPaths(m.league),date(),()=>selected?.m===m);
  if(b.disabled)box.append(el('small','경기 시간이 제공되지 않아 경기일 전날까지만 사전 기록을 저장할 수 있습니다.'));if(innerWidth<=1050)box.scrollIntoView({behavior:'smooth',block:'start'});
 }
 function reconcile(code,newRows){const records=arr(cacheKey+'records');const actuals=new Map(newRows.filter(m=>Model.validScore(m.score)&&m.date<date()).map(m=>[Model.key(m),m.score]));let changed=false;for(const r of records){if(r.match?.league!==code||r.savedDay>=r.match.date)continue;const s=actuals.get(r.id);if(s&&String(s)!==String(r.actual)){r.actual=s;changed=true}}if(changed)put(cacheKey+'records',records)}
