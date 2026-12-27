@@ -1,22 +1,54 @@
 (function(root){
 'use strict';
 // The key lives only in this closure for the current tab. No key is stored or put in a URL.
-let key='',generation=0;
+let key='',generation=0,verified=false,quota=null,requestTimes=[];
 const ids={'en.1':39,'en.2':40,'es.1':140,'es.2':141,'de.1':78,'de.2':79,'it.1':135,'it.2':136,'fr.1':61,'fr.2':62,'nl.1':88,'pt.1':94,'br.1':71,'us.1':253,'jp.1':98,'kr.1':292};
 const memory=new Map();
 const day=()=>new Date().toISOString().slice(0,10);
 const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
 const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch{return false}};
-function connect(k){key=String(k).trim();generation++;memory.clear();return !!key}
-function disconnect(){key='';generation++;memory.clear()}
-function active(){return !!key}
+function disconnect(){key='';generation++;verified=false;quota=null;memory.clear()}
+function active(){return !!key&&verified}
+function allowRequest(){
+ const now=Date.now();requestTimes=requestTimes.filter(t=>now-t<60000);
+ if(requestTimes.length>=10)throw Error('분당 요청 제한 도달 · 1분 후 다시 시도하세요.');
+ requestTimes.push(now);
+}
+async function authenticate(k){
+ disconnect();const stamp=generation;const candidate=String(k||'').trim();
+ if(!candidate)return {ok:false,error:'API 키를 입력하세요.'};
+ const c=new AbortController(),t=setTimeout(()=>c.abort(),10000);
+ try{
+  allowRequest();
+  const res=await fetch('https://v3.football.api-sports.io/status',{headers:{'x-apisports-key':candidate},signal:c.signal,cache:'no-store'});
+  if(stamp!==generation)return {cancelled:true};
+  if(res.status===401||res.status===403)return {ok:false,error:'인증 거절 · API-Football 직접 발급 키인지 확인하세요.'};
+  if(res.status===429)return {ok:false,error:'공급원 요청 제한 · 잠시 후 다시 시도하세요.'};
+  if(!res.ok)return {ok:false,error:'공급원 HTTP '+res.status};
+  const data=await res.json();
+  if(stamp!==generation)return {cancelled:true};
+  if(data.errors&&Object.keys(data.errors).length)return {ok:false,error:'인증 거절 · 키 또는 구독 상태를 공식 대시보드에서 확인하세요.'};
+  const x=data.response;
+  if(!x||Array.isArray(x)||typeof x!=='object'||typeof x.subscription?.active!=='boolean'||!x.requests)return {ok:false,error:'상태 응답 확인 불가 · 공식 대시보드에서 구독 상태 확인 필요'};
+  if(!x.subscription.active)return {ok:false,error:'계정 구독이 활성 상태가 아닙니다. 무료 플랜 활성화 여부를 확인하세요.'};
+  const used=Number(x.requests.current),limit=Number(x.requests.limit_day);
+  quota={used:Number.isFinite(used)&&used>=0?used:null,limit:Number.isFinite(limit)&&limit>0?limit:null,day:day()};
+  key=candidate;verified=true;
+  // Return only operational fields, never account identity or credentials.
+  return {ok:true,plan:typeof x.subscription.plan==='string'?x.subscription.plan.slice(0,50):'확인 불가',used:quota.used,limit:quota.limit};
+ }catch(e){return stamp!==generation?{cancelled:true}:{ok:false,error:e.name==='AbortError'?'인증 요청 시간 초과':e.message==='Failed to fetch'?'연결 실패 · 브라우저 네트워크 또는 CORS 확인':String(e.message).startsWith('분당 요청 제한')?e.message:'상태 확인 실패'};}
+ finally{clearTimeout(t)}
+}
 async function call(path,params,force=false){
  const stamp=generation,cacheId=path+'?'+new URLSearchParams(params);
- if(!key)throw Error('API 미연결');
+ if(!active())throw Error('API 미인증');
  const old=memory.get(cacheId);if(!force&&old&&Date.now()-old.at<900000)return old.promise;
  // Cap requests made by this app; provider's actual quota may also include other devices/apps.
  const counter=load('football:v3:quota',{date:day(),count:0});if(counter.date!==day()){counter.date=day();counter.count=0}
  if(counter.count>=80)throw Error('이 기기의 일일 요청 제한 도달');
+ if(quota?.day===day()&&quota.used!==null&&quota.limit!==null&&quota.used>=quota.limit)throw Error('공급원 일일 요청 한도 도달');
+ allowRequest();
+ if(quota?.day===day()&&quota.used!==null)quota.used++;
  counter.count++;if(!save('football:v3:quota',counter))throw Error('요청 제한 저장 불가');
  const promise=(async()=>{const c=new AbortController(),t=setTimeout(()=>c.abort(),9000);try{
   const res=await fetch('https://v3.football.api-sports.io/'+cacheId,{headers:{'x-apisports-key':key},signal:c.signal,cache:'no-store'});
@@ -30,7 +62,7 @@ async function call(path,params,force=false){
 const normalize=s=>root.ContextV3.norm(s).replace(/\bman utd\b/g,'manchester united').replace(/\bman city\b/g,'manchester city').replace(/\bspurs\b/g,'tottenham hotspur').replace(/\bwolves\b/g,'wolverhampton wanderers').replace(/\bnottingham forest\b/g,'nottingham forest');
 const matchName=(a,b)=>normalize(a)===normalize(b);
 async function collect(m,force=false){
- const start=generation,id=ids[m.league];if(!key||!id)return {error:'API 미연결 또는 리그 미지원'};
+ const start=generation,id=ids[m.league];if(!active()||!id)return {error:'API 미연결 또는 리그 미지원'};
  const season=Number(m.date.slice(0,4))-(m.league.startsWith('en')||/^(es|de|it|fr|nl|pt)\./.test(m.league)?Number(m.date.slice(5,7))<7?1:0:0);
  try{
  const fixtures=await call('fixtures',{league:id,season,date:m.date},force);
@@ -51,5 +83,5 @@ async function collect(m,force=false){
  return {fixture,ref:hit.fixture.referee||null,venue:hit.fixture.venue||null,injury,lineups,odds:movement,hStats,aStats,errors:r.filter(x=>x.status==='rejected').length};
  }catch(e){return {error:e.message==='Failed to fetch'?'연결 불가 (브라우저 CORS 또는 네트워크)':String(e.message||'조회 실패')}}
 }
-root.ProviderV3={connect,disconnect,active,collect};
+root.ProviderV3={authenticate,disconnect,active,collect};
 })(globalThis);

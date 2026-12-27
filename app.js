@@ -79,6 +79,16 @@ $('manualRun').onclick=()=>{const box=$('manualResult'),home=$('home').value.tri
 function legacyTeams(){const box=$('legacyTeams');for(const t of arr('teams')){if(typeof t.name!=='string')continue;const a=el('div',null,'record');a.append(el('strong',t.name),el('p','득점 '+t.gf+' / 실점 '+t.ga,'muted'));for(const [side,gf,ga] of [['home','hgf','hga'],['away','agf','aga']]){const b=el('button',side==='home'?'홈팀 사용':'원정팀 사용');b.onclick=()=>{$(side).value=t.name;$(gf).value=t.gf;$(ga).value=t.ga};a.append(b)}box.append(a)}if(!box.children.length)box.append(el('p','저장된 팀 없음','muted'))}
 document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{document.querySelectorAll('[data-tab]').forEach(x=>{x.classList.toggle('active',x===b);$(x.dataset.tab).hidden=x!==b});if(b.dataset.tab==='records')renderRecords();if(globalThis.V4&&b.dataset.tab==='standings')V4.standings();if(globalThis.V4&&b.dataset.tab==='compare')V4.teamCompare()});
 $('league').onchange=()=>refresh();$('period').onchange=renderMatches;$('refresh').onclick=()=>refresh(true);
-$('apiConnect').onclick=()=>{const k=$('apiKey').value;$('apiKey').value='';$('apiStatus').textContent=ProviderV3.connect(k)?'현재 탭 연결 설정됨 · 경기 선택 후 조회 (실제 인증은 조회 시 확인)':'키를 입력하세요.'};$('apiDisconnect').onclick=()=>{ProviderV3.disconnect();$('apiStatus').textContent='연결 해제';$('apiKey').value=''};
+let authAttempt=0;
+$('apiConnect').onclick=async()=>{
+ const k=$('apiKey').value.trim();if(!k){$('apiStatus').textContent='API 키를 입력하세요.';return}
+ $('apiKey').value='';const attempt=++authAttempt,b=$('apiConnect');b.disabled=true;$('apiStatus').className='muted';$('apiStatus').textContent='공식 API 상태 확인 중…';$('apiQuota').replaceChildren();
+ const result=await ProviderV3.authenticate(k);
+ if(attempt!==authAttempt||result.cancelled)return;
+ b.disabled=false;
+ $('apiStatus').className=result.ok?'ok':'error';$('apiStatus').textContent=result.ok?'✓ 인증 성공 · 현재 탭 연결 완료':result.error;
+ if(result.ok){const info=el('p','플랜: '+result.plan+' · 인증 시점 사용량 '+(result.used??'미확인')+' / '+(result.limit??'미확인')+'회','muted');$('apiQuota').append(info,el('small','경기 탭에서 경기를 다시 선택하면 추가 데이터를 조회합니다. 최신 시즌 데이터는 무료 플랜에서 제한될 수 있습니다.'))}
+};
+$('apiDisconnect').onclick=()=>{authAttempt++;ProviderV3.disconnect();$('apiStatus').className='muted';$('apiStatus').textContent='연결 해제';$('apiKey').value='';$('apiQuota').replaceChildren();$('apiConnect').disabled=false};
 legacyTeams();renderRecords();refresh();setInterval(()=>{if(navigator.onLine&&!document.hidden&&!busy&&!selected)refresh()},15*60*1000);
 if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js').catch(()=>{});
