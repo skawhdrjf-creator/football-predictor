@@ -1,4 +1,4 @@
-const CACHE='football-pwa-v3.0.0',FILES=['./','./index.html','./app.js','./model.js','./model-v3.js','./context.js','./provider.js','./ui-v3.js','./manifest.webmanifest','./icon-192.png','./icon-512.png'];
+const CACHE='football-pwa-v4.0.0',FILES=['./','./index.html','./app.js','./model.js','./model-v3.js','./context.js','./provider.js','./ui-v3.js','./style-v4.css','./analytics-v4.js','./enhance-v4.js','./manifest.webmanifest','./icon-192.png','./icon-512.png'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('football-pwa-')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
 self.addEventListener('fetch',e=>{const r=e.request;if(r.method!=='GET'||new URL(r.url).origin!==self.location.origin)return;e.respondWith(fetch(r).then(async response=>{if(response.ok){const c=await caches.open(CACHE);await c.put(r,response.clone())}return response}).catch(async()=>await caches.match(r)||(r.mode==='navigate'?await caches.match('./index.html'):Response.error())))});
