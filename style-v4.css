@@ -99,3 +99,14 @@
 .report-block h4{font-size:12px;padding:8px;margin:0;color:var(--blue)}
 @media(max-width:700px){.report-root{gap:7px;margin:10px 0}.report-api,.report-historical{gap:7px}.report-heading{padding:7px 8px;font-size:12px}.report-table{font-size:11px}.report-table th,.report-table td{padding:6px 3px}.report-table th{font-size:9px}.report-table tr.report-highlight{font-weight:700}.report-toolbar button{font-size:10px;min-height:32px;padding:5px 7px}.report-block .section-note{font-size:10px}.report-block{scroll-margin-top:120px}.report-table td:nth-child(2){max-width:120px}}
 .report-block>.report-refresh{margin:7px 9px;width:calc(100% - 18px)}.report-expected{padding-bottom:4px}.report-expected:empty{display:none}
+
+/* Domestic odds records: private user-entered values, separate from model/overseas feed. */
+.domestic-mini{display:grid;grid-template-columns:auto repeat(3,minmax(0,1fr));align-items:center;gap:4px;margin-top:6px}
+.domestic-label{font-size:10px;white-space:nowrap;color:var(--muted);font-weight:700}
+.domestic-value{display:flex;align-items:center;justify-content:center;gap:4px;background:var(--board-soft);border:1px solid var(--board-edge);border-radius:5px;font-size:12px;font-variant-numeric:tabular-nums;padding:3px 2px}
+.domestic-value small{font-size:10px}
+.domestic-section .domestic-inputs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding:8px}
+.domestic-inputs input{width:100%;min-width:0;font-variant-numeric:tabular-nums;font-size:13px;padding:6px;min-height:36px}
+.domestic-actions{display:flex;align-items:center;gap:7px;flex-wrap:wrap;padding:0 8px 7px}
+.domestic-actions button{font-size:11px;min-height:34px;padding:5px 8px}.domestic-actions a{font-size:11px}
+.report-domestic:empty{display:none}

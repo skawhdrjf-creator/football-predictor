@@ -77,11 +77,12 @@ function apiSections(root,item,bundle,historySections){
 function attach(root,m,history,item,isCurrent){
  const section=el('div',null,'report-root');root.append(section);
  const nav=el('div',null,'report-toolbar');section.append(nav);
- const historic=el('div',null,'report-historical'),external=el('div',null,'report-api');section.append(external,historic);
+ const historic=el('div',null,'report-historical'),external=el('div',null,'report-api'),domestic=el('div',null,'report-domestic');section.append(domestic,external,historic);
  const historySections=m&&history?.length?mountHistory(historic,m,history):null;
  if(!historySections)empty(historic,'선택 리그의 기록이 없으면 API 공급 기록만 조회할 수 있습니다.');
  const jump=(label,target)=>{const b=el('button',label);b.onclick=()=>target.scrollIntoView({block:'start',behavior:'smooth'});nav.append(b)};
  jump('선발·세부',external);if(historySections){jump('리그 순위',historySections[1]);jump('맞대결',historySections[2]);jump('최근 경기',historySections[3]);jump('향후 일정',historySections[5])}
+ if(globalThis.Domestic45)Domestic45.mount(domestic,m,item);
  const remote=!!item?.fixture?.id&&Number.isInteger(item?.teams?.home?.id)&&Number.isInteger(item?.teams?.away?.id)&&ProviderV3.active();
  if(!remote){external.append(el('p','API 연결 또는 공급원 경기 ID가 없는 경우 상세 선발·결장·배당 데이터가 제한됩니다.','section-note'));return}
  const load=el('button','상세 API 자료 새로고침','report-refresh');

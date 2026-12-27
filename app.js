@@ -66,7 +66,7 @@ function renderMatches(){
  const head=el('div',null,'match-meta');head.append(el('small',names[m.league]),stateTag(s,m.elapsed),el('small',m.source==='api'?(m.time?m.time+' KST':'시간 미정'):'한국 시간 미확인'));
  const score=m.liveScore||m.score;const row=scoreRow(m.home,m.away,m.homeLogo,m.awayLogo,Model.validScore(score)?score.join(' : '):'– : –');
  // Preserve a compact, clearly labelled model estimate, never odds or a live probability.
- b.append(head,row);if(period!=='past'&&!m.score&&s==='NS'){const p=ModelV3.predict(rows,m);if(p)b.append(el('small','모델 예상 승무패','prediction-label'),predictionStrip(p))}
+ b.append(head,row);if(globalThis.Domestic45){const domestic=Domestic45.mini(m,null);if(domestic)b.append(domestic)}if(period!=='past'&&!m.score&&s==='NS'){const p=ModelV3.predict(rows,m);if(p)b.append(el('small','모델 예상 승무패','prediction-label'),predictionStrip(p))}
  b.onclick=()=>{showAnalysis(m);renderMatches()};
  const star=el('button',fav.has(k)?'★':'☆','star'+(fav.has(k)?' on':''));star.setAttribute('aria-label',m.home+' 대 '+m.away+' 관심 경기 변경');star.setAttribute('aria-pressed',String(fav.has(k)));star.onclick=()=>{fav.has(k)?fav.delete(k):fav.add(k);if(!put('football:v4:favorites',[...fav])){alert('저장 공간 부족');return}renderMatches();V4.overview()};wrap.append(b,star);box.append(wrap)}
 }
@@ -114,5 +114,5 @@ $('apiConnect').onclick=async()=>{
  if(result.ok){if(globalThis.Live41)Live41.reset();const info=el('p','플랜: '+result.plan+' · 인증 시점 사용량 '+(result.used??'미확인')+' / '+(result.limit??'미확인')+'회','muted');$('apiQuota').append(info,el('p',result.paid?'유료 구독 확인 · 최신 리그 데이터 및 경기 센터 연결 활성화':'무료 또는 제한 구독 · 최신 시즌 접근 제한 가능',result.paid?'ok':'muted'),el('small','이 앱의 일일 안전 한도 '+result.appLimit+'회 · 실제 공급원 사용량은 다른 앱과 합산될 수 있습니다.'));refresh(true)}else{if(globalThis.Live41)Live41.reset();refresh()}
 };
 $('apiDisconnect').onclick=()=>{authAttempt++;ProviderV3.disconnect();if(globalThis.Live41)Live41.reset();$('apiStatus').className='muted';$('apiStatus').textContent='연결 해제';$('apiKey').value='';$('apiQuota').replaceChildren();$('apiConnect').disabled=false;refresh()};
-legacyTeams();renderRecords();refresh();setInterval(()=>{if(navigator.onLine&&!document.hidden&&!busy&&!selected)refresh()},15*60*1000);
+legacyTeams();renderRecords();if(globalThis.Domestic45)Domestic45.bind();refresh();setInterval(()=>{if(navigator.onLine&&!document.hidden&&!busy&&!selected)refresh()},15*60*1000);
 if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js').catch(()=>{});

@@ -24,7 +24,7 @@ function render(){
  const favorites=new Set(arr('football:v43:liveFavorites'));
  for(const x of filtered.slice(0,200)){const key=String(x.fixture.id),wrap=el('div',null,'match-wrap'),b=el('button',null,'live-match');b.classList.toggle('is-live',!x.public&&playing.has(x.fixture.status?.short));
  const r=el('div',null,'match-meta');r.append(el('small',leagueName(x)),stateTag(x.fixture.status?.short,x.fixture.status?.elapsed),el('small',timeText(x)));
- b.append(r,scoreRow(x.teams.home.name,x.teams.away.name,x.teams.home.logo,x.teams.away.logo,scoreText(x)));
+ b.append(r,scoreRow(x.teams.home.name,x.teams.away.name,x.teams.home.logo,x.teams.away.logo,scoreText(x)));if(globalThis.Domestic45){const domestic=Domestic45.mini(x.public?x.m:null,x.public?null:x);if(domestic)b.append(domestic)}
  const ht=x.score?.halftime;if(!x.public&&Number.isInteger(ht?.home)&&Number.isInteger(ht?.away))b.append(el('small','전반 '+ht.home+' : '+ht.away,'match-note'));
  b.onclick=()=>show(x);const star=el('button',favorites.has(key)?'★':'☆','star'+(favorites.has(key)?' on':''));star.setAttribute('aria-label','관심 경기 변경');star.setAttribute('aria-pressed',String(favorites.has(key)));star.onclick=()=>{favorites.has(key)?favorites.delete(key):favorites.add(key);put('football:v43:liveFavorites',[...favorites]);render()};wrap.append(b,star);list.append(wrap)}
  if(filtered.length>200)list.append(el('p','처음 200경기만 표시 · 리그 또는 팀 검색으로 좁혀보세요.','muted'));
@@ -105,5 +105,5 @@ $('prevDay').onclick=()=>shift(-1);$('nextDay').onclick=()=>shift(1);$('todayLiv
 $('liveAuto').onclick=()=>{auto=!auto;$('liveAuto').setAttribute('aria-pressed',String(auto));$('liveAuto').textContent=auto?'자동 갱신 켜짐 · 2분':'자동 갱신 꺼짐';if(auto&&$('liveDate').value===date()&&ProviderV3.active())refresh(false,true)};
 setInterval(()=>{if(auto&&!document.hidden&&!$('live').hidden&&$('liveDate').value===date()&&ProviderV3.active()&&entries.some(x=>!x.public&&(playing.has(x.fixture.status?.short)||x.fixture.status?.short==='NS'&&Math.abs(Korean.epoch(x.fixture)-Date.now())<30*60000)))refresh(true,true)},120000);
 function reset(){$('live').classList.toggle('detail-open',false);request++;detailRev++;loaded='';pending=false;entries=[];current=null;list.replaceChildren();detail.replaceChildren(el('h2','경기 상세'));status.textContent='날짜별 경기 조회 대기';$('liveRefresh').disabled=false}
-return {open(){if(loaded!==$('liveDate').value)refresh();else render()},goToDate(d){$('liveDate').value=d;loaded=''},reset,formGraph};
+return {open(){if(loaded!==$('liveDate').value)refresh();else render()},goToDate(d){$('liveDate').value=d;loaded=''},reset,formGraph,redraw:render};
 })();globalThis.Live41=Live41;
