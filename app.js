@@ -78,11 +78,11 @@ function probabilityCard(box,p){
 }
 function showAnalysis(m){
  const box=$('analysis');$('emptyAnalysis').hidden=true;box.hidden=false;detailHeader($('fixtures'),box,m.home,m.away,m.homeLogo,m.awayLogo,Model.validScore(m.liveScore||m.score)?(m.liveScore||m.score).join(' : '):'– : –',m.date+' · '+(m.source==='api'?(m.time||'시간 미정')+' KST':'한국 시간 미확인')+' · '+names[m.league],stateTag(m.apiStatus||(m.score?'FT':'NS'),m.elapsed));
- const p=ModelV3.predict(rows,m);selected={m,p};if(!p){box.append(el('p','과거 경기 수가 부족해 분석할 수 없습니다. 최소 리그 30경기와 팀별 3경기가 필요합니다.','error'));if(innerWidth<=1050)box.scrollIntoView({behavior:'smooth',block:'start'});return}
+ const p=ModelV3.predict(rows,m);selected={m,p};if(!p){box.append(el('p','과거 경기 수가 부족해 분석할 수 없습니다. 최소 리그 30경기와 팀별 3경기가 필요합니다.','error'));if(globalThis.Report44)Report44.attach(box,m,rows,Report44.itemFor(m),()=>selected?.m===m);if(innerWidth<=1050)box.scrollIntoView({behavior:'smooth',block:'start'});return}
  box.append(el('h3','승무패 · 예상 득점','detail-section-title'));probabilityCard(box,p);
  box.append(el('p','리그 '+p.training+'경기 · 최근 5·10·20경기 · 리그 평균 및 일정 보정','muted'));
- box.append(el('h3','최근 5경기','detail-section-title'));const form=el('div',null,'form');
- for(const [team,f] of [[m.home,p.home],[m.away,p.away]]){const a=el('div');a.append(el('strong',kt(team)),el('p','최근 '+f.count+'경기 반영 · 최근 5경기','muted'));for(const g of f.games)a.append(el('div',g.date.slice(5)+' '+g.venue+' '+kt(g.opponent)+' '+g.score+' '+g.result,'game'));form.append(a)}box.append(form);V4.distribution(box,p);if(globalThis.Live41)Live41.formGraph(box,p,m);
+ if(globalThis.Report44)Report44.attach(box,m,rows,Report44.itemFor(m),()=>selected?.m===m);
+ V4.distribution(box,p);if(globalThis.Live41)Live41.formGraph(box,p,m);
  if(m.score){box.append(el('p','실제 결과 '+m.score.join(' : ')+' · 과거 재계산 (사전 예측 아님)','ok'))}
  const b=el('button','사전 예측 기록 저장','primary');b.disabled=m.date<=date()||!!m.score;b.onclick=()=>{const records=arr(cacheKey+'records');if(records.some(x=>x.id===Model.key(m))){b.textContent='이미 저장된 예측';return}records.unshift({id:Model.key(m),match:m,pred:p,savedAt:new Date().toISOString(),savedDay:date(),actual:null});b.textContent=put(cacheKey+'records',records.slice(0,500))?'저장 완료':'저장 공간 부족';renderRecords()};box.append(b);
  const liveLink=el('button','날짜별 실시간 경기 확인','primary');liveLink.onclick=()=>{if(globalThis.Live41)Live41.goToDate(m.date);document.querySelector('[data-tab=live]').click()};box.append(liveLink);UIV3.mount(box,p,m,seasonPaths(m.league),date(),()=>selected?.m===m);

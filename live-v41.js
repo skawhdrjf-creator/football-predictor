@@ -59,6 +59,7 @@ function show(x){
   if(hit){showAnalysis(hit);renderMatches()}else{$('emptyAnalysis').hidden=false;$('emptyAnalysis').textContent='선택 경기의 최신 리그 기록이 충분하지 않습니다. 공급원 조회 상태를 확인하세요.'}
  };detail.append(b)}
  if(!m&&!x.public&&!code)detail.append(el('p','이 대회는 실시간 경기 정보만 제공하며 통계 예측 모델의 지원 리그에는 아직 포함되지 않습니다.','muted'));
+ if(globalThis.Report44)Report44.attach(detail,m||null,m?rows:[],x.public?null:x,()=>rev===detailRev);
  if(x.public){detail.append(el('p','공개 기록의 원본 날짜는 한국 시간으로 검증되지 않았으며 실시간 점수·확정 선발이 없습니다.','muted'));return}
  const official=el('div',null,'lineup-wrap'),pred=el('div',null,'lineup-wrap');detail.append(el('h3','확정 선발 명단'),official,el('h3','예상 선발 명단'),pred);
  const loadOfficial=el('button','공식 선발 조회'),loadPred=el('button','직전 경기 선발 기반 예상 조회');

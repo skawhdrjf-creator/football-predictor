@@ -137,12 +137,22 @@ async function leagueSeason(code,season,force=false){
  for(const x of fixtures){const f=x.fixture,h=x.teams?.home,a=x.teams?.away,s=f?.status?.short;
   if(!Number.isInteger(f?.id)||!h?.name||!a?.name||h.name===a.name||!Number.isFinite(root.Korean.epoch(f))||['PST','CANC','ABD','AWD','WO','SUSP'].includes(s))continue;
   const d=new Date(root.Korean.epoch(f)),score=[x.goals?.home,x.goals?.away];
-  out.push({league:code,date:root.Korean.clock(f),time:s==='TBD'?null:root.Korean.clock(f,'time'),kickoff:s==='TBD'?null:d.toISOString(),home:h.name,away:a.name,homeLogo:h.logo,awayLogo:a.logo,liveScore:root.Model.validScore(score)?score:null,elapsed:f.status?.elapsed,score:s==='FT'&&root.Model.validScore(score)?score:null,fixtureId:f.id,apiStatus:s,source:'api'});
+  out.push({league:code,date:root.Korean.clock(f),time:s==='TBD'?null:root.Korean.clock(f,'time'),kickoff:s==='TBD'?null:d.toISOString(),home:h.name,away:a.name,homeId:h.id,awayId:a.id,apiSeason:x.league?.season??year,homeLogo:h.logo,awayLogo:a.logo,liveScore:root.Model.validScore(score)?score:null,elapsed:f.status?.elapsed,score:s==='FT'&&root.Model.validScore(score)?score:null,fixtureId:f.id,apiStatus:s,source:'api'});
  }
  return [...new Map(out.map(x=>[x.fixtureId,x])).values()];
 }
 async function details(id,force=false){
  return Promise.allSettled([call('fixtures/statistics',{fixture:id},force),call('fixtures/events',{fixture:id},force),call('injuries',{fixture:id},force)]);
 }
-root.ProviderV3={authenticate,disconnect,active,paid,usage,collect,schedule,confirmed,expected,leagueSeason,details,ids,describeError};
+async function report(item,force=false){
+ const stamp=generation,fixture=item.fixture?.id,h=item.teams?.home?.id,a=item.teams?.away?.id,league=item.league?.id,season=item.league?.season;
+ if(!active()||![fixture,h,a].every(Number.isInteger))throw Error('경기 ID 또는 API 연결 확인 필요');
+ const tasks={lineups:()=>call('fixtures/lineups',{fixture},force),injuries:()=>call('injuries',{fixture},force),odds:()=>call('odds',{fixture},force),
+  h2h:()=>call('fixtures/headtohead',{h2h:h+'-'+a,last:10},force),home:()=>call('fixtures',{team:h,last:10,status:'FT'},force),away:()=>call('fixtures',{team:a,last:10,status:'FT'},force)};
+ if(Number.isInteger(league)&&Number.isInteger(season))tasks.standings=()=>call('standings',{league,season},force);
+ if(['1H','HT','2H','ET','BT','P','FT','AET','PEN','LIVE'].includes(item.fixture?.status?.short))tasks.players=()=>call('fixtures/players',{fixture},force);
+ const pairs=Object.entries(tasks),results=await Promise.allSettled(pairs.map(([,fn])=>fn()));
+ if(stamp!==generation)throw Error('연결 변경');return Object.fromEntries(pairs.map(([k],i)=>[k,results[i]]));
+}
+root.ProviderV3={authenticate,disconnect,active,paid,usage,collect,schedule,confirmed,expected,leagueSeason,details,report,ids,describeError};
 })(globalThis);
