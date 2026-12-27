@@ -37,13 +37,13 @@ function renderProvider(box,p){
  item(box,'최근 확인 실제 xG (팀별 직전 확인 경기)',[p.hStats?.xg!=null?'홈 '+p.hStats.xg+' ('+p.hStats.date+')':'홈 미확인',p.aStats?.xg!=null?'원정 '+p.aStats.xg+' ('+p.aStats.date+')':'원정 미확인'].join(' / '));
  const odds=p.odds?.slice(0,5).map(s=>s.book+' · '+s.prices.map(v=>v.toFixed(2)).join(' / ')+(s.previous?' · 직전 조회 '+s.previous.map(v=>v.toFixed(2)).join(' / ')+' ('+s.previousAt+')':' · 이전 조회 없음')).join('\n');
  item(box,'승무패 배당 · 동일 업체 직전 조회 비교',odds||missing);
- if(p.errors)box.append(E('p','일부 공급 요청 실패 또는 무료 시즌 제한: '+p.errors+'건','error'));
+ if(p.errors)box.append(E('p','일부 공급 요청 실패 또는 공급 범위 제한: '+p.errors+'건','error'));
  box.append(E('p','공급 데이터는 개인 브라우저에서만 조회됩니다. 실제 xG와 모델 예상 득점은 별개입니다. 추가 변수는 아직 확률에 미반영.','muted'));
 }
 function mount(box,p,m,seasons,today,isCurrent){
  showFactors(box,p,m);const publicBox=E('div',null,'context-block'),apiBox=E('div',null,'context-block');box.append(publicBox,apiBox);
  publicBox.append(E('p','공개 경기 환경 확인 중…','muted'));
- renderProvider(apiBox,{error:root.ProviderV3.active()?'추가 데이터 확인 중…':'무료 API 키 미연결 · 설정에서 연결하면 경기 선택 시 조회합니다.'});
+ renderProvider(apiBox,{error:root.ProviderV3.active()?'추가 데이터 확인 중…':'API 키 미연결 · 설정에서 연결하면 경기 선택 시 조회합니다.'});
  root.ContextV3.collect(m,seasons,today,c=>{if(isCurrent())renderPublic(publicBox,c,m)}).then(c=>{if(isCurrent())renderPublic(publicBox,c,m)}).catch(()=>{if(isCurrent()){publicBox.replaceChildren();item(publicBox,'공개 경기 환경',missing)}});
  if(root.ProviderV3.active())root.ProviderV3.collect(m).then(x=>{if(isCurrent())renderProvider(apiBox,x)});
 }
