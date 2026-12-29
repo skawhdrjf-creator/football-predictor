@@ -52,8 +52,8 @@ const Board=(()=>{
   const update=()=>{
    const targets=[...box.querySelectorAll('h3,.report-domestic:not(:empty),.form-graph,summary')];
    const links=[];
-   for(const [name,re] of [['예측',/승무패 · 예상/],['배당',/국내 배당|공급 배당/],['선발',/선발/],['전력',/전력 비교/],['순위',/리그 순위/],['맞대결',/맞대결/],['전적',/· 최근 경기/],['일정',/향후 경기/],['그래프',/득점·실점 그래프/],['통계',/경기 세부 기록/]]){
-    const node=targets.find(n=>re.test(n.classList.contains('report-domestic')?'국내 배당':n.textContent));
+   for(const [name,re] of [['예측',/승무패 · 예상/],['배당',/국내 배당|공급 배당/],['선발',/예상 · 이전|확정 선발|이전 선발/],['날씨',/날씨 · 원정/],['전력',/전력 비교/],['순위',/리그 순위/],['맞대결',/맞대결/],['전적',/· 최근 경기/],['일정',/향후 경기/],['그래프',/득점·실점 그래프/],['통계',/경기 세부 기록/]]){
+    const node=(name==='선발'&&targets.find(n=>n.textContent==='예상 · 이전 · 확정 선발'))||targets.find(n=>re.test(n.classList.contains('report-domestic')?'국내 배당':n.textContent));
     if(!node)continue;
     const link=el('button',name);link.onclick=()=>{node.scrollIntoView({block:'start'});for(const btn of bar.children)btn.setAttribute('aria-pressed',String(btn===link))};links.push(link)
    }

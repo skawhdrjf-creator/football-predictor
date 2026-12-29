@@ -70,12 +70,11 @@ function show(x){
  if(!m&&!x.public&&!code)detail.append(el('p','이 대회는 실시간 경기 정보만 제공하며 통계 예측 모델의 지원 리그에는 아직 포함되지 않습니다.','muted'));
  if(globalThis.Report44)Report44.attach(detail,m||null,m?rows:[],x.public?null:x,()=>rev===detailRev);
  if(x.public){detail.append(el('p','리그 현지 시각을 한국 시간으로 환산했습니다. 공개 기록에는 실시간 점수·확정 선발이 없습니다.','muted'));return}
- const official=el('div',null,'lineup-wrap'),pred=el('div',null,'lineup-wrap');detail.append(el('h3','확정 선발 명단'),official,el('h3','예상 선발 명단'),pred);
- const loadOfficial=el('button','공식 선발 조회'),loadPred=el('button','직전 경기 선발 기반 예상 조회');
+ const official=el('div',null,'lineup-wrap');detail.append(el('h3','확정 선발 명단'),official);
+ const loadOfficial=el('button','공식 선발 조회');
  official.append(el('p','공급원에서 선발 11명을 제공하는 경우 확인할 수 있습니다.','muted'),loadOfficial);
- pred.append(el('p','직전 경기 선발을 그대로 참고하는 단순 예상입니다. 이적·부상·감독 변경을 반영하지 않으며 공식 선발이 아닙니다.','muted'),loadPred);
  loadOfficial.onclick=async()=>{loadOfficial.disabled=true;official.append(el('p','공급원 확인 중…','muted'));try{const r=await ProviderV3.confirmed(x.fixture.id,true);if(rev!==detailRev)return;official.replaceChildren(loadOfficial);const valid=r.filter(y=>Array.isArray(y.startXI)&&y.startXI.length===11);if(!valid.length)official.append(el('p','확정 선발 미제공 · 경기 직전 재조회 가능','muted'));for(const y of valid)pitch(official,y,'공식 공급 선발');if(valid.length===1)official.append(el('p','한 팀만 확인됨 · 상대 선발 미제공','muted'))}catch(e){if(rev===detailRev){official.replaceChildren(loadOfficial,el('p',String(e.message||'조회 실패'),'error'))}}finally{loadOfficial.disabled=false}};
- loadPred.onclick=async()=>{loadPred.disabled=true;pred.append(el('p','직전 경기 확인 중…','muted'));try{const r=await ProviderV3.expected(x);if(rev!==detailRev)return;pred.replaceChildren(loadPred,el('p','실제 이전 경기 명단 기반 · 공식 확정 아님','muted'));if(!r.some(z=>z.lineup))pred.append(el('p','직전 선발 11명 데이터 부족 · 예상 불가','muted'));for(const y of r){if(y.lineup)pitch(pred,y.lineup,'예상 · '+fmt(y.date,'day')+' 경기 기준');else if(y.error)pred.append(el('p',(y.side==='home'?'홈':'원정')+' · '+y.error,'muted'))}}catch(e){if(rev===detailRev)pred.replaceChildren(loadPred,el('p','조회 실패','error'))}finally{loadPred.disabled=false}};
+ Squad.mount(detail,x,()=>rev===detailRev,pitch);
  const dataBox=el('div',null,'lineup-wrap'),loadData=el('button','경기 통계 · 주요 이벤트 · 결장자 조회');
  detail.append(el('h3','경기 세부 기록'),dataBox);dataBox.append(el('p','실제 공급원 기록만 표시합니다. 경기 전에는 통계와 이벤트가 미제공될 수 있습니다.','muted'),loadData);
  loadData.onclick=async()=>{

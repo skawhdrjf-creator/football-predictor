@@ -40,7 +40,7 @@ async function authenticate(k){
  const c=new AbortController(),t=setTimeout(()=>c.abort(),10000);
  try{
   allowRequest();
-  const res=await fetch('https://v3.football.api-sports.io/status',{headers:{'x-apisports-key':candidate},signal:c.signal,cache:'no-store'});
+  const res=await fetch('https://v3.football.api-sports.io/status',{headers:{'x-apisports-key':candidate},signal:c.signal,redirect:'error',cache:'no-store'});
   if(stamp!==generation)return {cancelled:true};
   if(res.status===401||res.status===403)return {ok:false,error:'인증 거절 · API-Football 직접 발급 키인지 확인하세요.'};
   if(res.status===429)return {ok:false,error:'공급원 요청 제한 · 잠시 후 다시 시도하세요.'};
@@ -62,7 +62,7 @@ async function authenticate(k){
 async function call(path,params,force=false){
  const stamp=generation,cacheId=path+'?'+new URLSearchParams(params);
  if(!active())throw Error('API 미인증');
- const old=memory.get(cacheId),ttl=path==='fixtures'&&params.date?120000:900000;if(!force&&old&&Date.now()-old.at<ttl)return old.promise;
+ const old=memory.get(cacheId),ttl=path==='fixtures/lineups'?60000:path==='fixtures'&&params.date?120000:900000;if(!force&&old&&Date.now()-old.at<ttl)return old.promise;
  // Cap requests made by this app; provider's actual quota may also include other devices/apps.
  const counter=load('football:v3:quota',{date:day(),count:0});if(counter.date!==day()){counter.date=day();counter.count=0}
  if(counter.count>=appLimit())throw Error('이 기기의 일일 요청 제한 도달');
@@ -71,7 +71,7 @@ async function call(path,params,force=false){
  if(quota?.day===day()&&quota.used!==null)quota.used++;
  counter.count++;if(!save('football:v3:quota',counter))throw Error('요청 제한 저장 불가');
  const promise=(async()=>{const c=new AbortController(),t=setTimeout(()=>c.abort(),9000);try{
-  const res=await fetch('https://v3.football.api-sports.io/'+cacheId,{headers:{'x-apisports-key':key},signal:c.signal,cache:'no-store'});
+  const res=await fetch('https://v3.football.api-sports.io/'+cacheId,{headers:{'x-apisports-key':key},signal:c.signal,redirect:'error',cache:'no-store'});
   if(stamp!==generation)throw Error('연결 변경');
   if(res.status===429)throw Error('공급원 요청 한도 제한 · 잠시 후 조회하거나 대시보드 사용량 확인');
   if(res.status===401||res.status===403)throw Error('공급원 접근 거절 (HTTP '+res.status+') · 인증 또는 플랜 권한 확인');
@@ -93,10 +93,10 @@ async function collect(m,force=false){
  const hit=fixtures.find(x=>matchName(x.teams?.home?.name,m.home)&&matchName(x.teams?.away?.name,m.away));
  if(!hit)return {error:'동일 경기 확인 불가 (시즌·팀 이름·공급 범위)'};
  const fixture=hit.fixture.id,home=hit.teams.home.id,away=hit.teams.away.id;
- const r=await Promise.allSettled([call('injuries',{fixture},force),call('fixtures/lineups',{fixture},force),call('odds',{fixture},force),call('fixtures',{team:home,last:5,status:'FT'}),call('fixtures',{team:away,last:5,status:'FT'})]);
+ const r=await Promise.allSettled([call('injuries',{fixture},force),call('fixtures/lineups',{fixture},force),call('odds',{fixture},force),call('fixtures',{team:home,last:10,status:'FT'}),call('fixtures',{team:away,last:10,status:'FT'})]);
  const data=i=>r[i].status==='fulfilled'?r[i].value:null;
  const injury=data(0),lineups=data(1),odds=data(2);
- const lastTeam=async(i,team)=>{const matches=data(i);if(!matches)return null;const eligible=matches.filter(x=>root.Korean.clock(x.fixture)<m.date).sort((a,b)=>b.fixture.date.localeCompare(a.fixture.date));const last=eligible[0];if(!last)return null;try{const stats=await call('fixtures/statistics',{fixture:last.fixture.id});const values=stats.find(x=>x.team?.id===team)?.statistics||[];const xg=values.find(x=>/expected.?goals|xg/i.test(x.type));return {date:last.fixture.date.slice(0,10),xg:xg&&xg.value!==null&&Number.isFinite(Number(xg.value))?Number(xg.value):null}}catch{return null}};
+ const lastTeam=async(i,team)=>{const matches=data(i);if(!matches)return null;const eligible=matches.filter(x=>root.Korean.clock(x.fixture)<m.date).sort((a,b)=>b.fixture.date.localeCompare(a.fixture.date));const last=eligible[0];if(!last)return null;try{const stats=await call('fixtures/statistics',{fixture:last.fixture.id});const values=stats.find(x=>x.team?.id===team)?.statistics||[];const xg=values.find(x=>/expected.?goals|xg/i.test(x.type));return {date:root.Korean.clock(last.fixture),xg:xg&&xg.value!==null&&Number.isFinite(Number(xg.value))?Number(xg.value):null}}catch{return null}};
  const [hStats,aStats]=await Promise.all([lastTeam(3,home),lastTeam(4,away)]);
  if(start!==generation)return {error:'연결 변경'};
  // Only compare snapshots from the same bookmaker and same market; never fabricate opening odds.
@@ -114,21 +114,56 @@ async function schedule(day,force=false){
 
 }
 async function confirmed(id,force=false){return call('fixtures/lineups',{fixture:id},force)}
+function project(frames,absent=[]){
+ if(!frames.length)return null;
+ const candidates=new Map(),latest=frames[0].lineup;
+ const id=p=>p.id??p.name;
+ for(const [i,f] of frames.entries()){
+  for(const {player:p} of f.lineup.startXI){
+   if(!p?.name||absent.includes(id(p)))continue;
+   const key=id(p),r=candidates.get(key)||{player:p,n:0,weight:0};
+   r.n++;r.weight+=[4,3,2][i];candidates.set(key,r)
+  }
+ }
+ const ordered=[...candidates.values()].sort((a,b)=>b.weight-a.weight);
+ const chosen=[],seen=new Set();
+ for(const slot of latest.startXI){
+  const pos=slot.player?.pos;
+  if(!pos)return null;
+  const r=ordered.find(c=>c.player.pos===pos&&!seen.has(id(c.player)));
+  if(!r)return null;
+  seen.add(id(r.player));chosen.push({player:{...r.player,grid:slot.player.grid},starts:r.n})
+ }
+ return {...latest,coach:null,startXI:chosen}
+}
 async function expected(item){
  const stamp=generation,cutoff=root.Korean.epoch(item.fixture),out=[];
  if(!Number.isFinite(cutoff))return out;
+ const fixture=item.fixture.id;
+ const [inj,official]=await Promise.allSettled([call('injuries',{fixture}),call('fixtures/lineups',{fixture})]);
+ if(stamp!==generation)return [];
  for(const side of ['home','away']){
-  const team=item.teams?.[side];if(!team?.id)continue;
+  const team=item.teams?.[side];if(!team?.id||stamp!==generation)continue;
   try{
-   const fixtures=await call('fixtures',{team:team.id,last:5,status:'FT'});
-   const prior=fixtures.filter(f=>f.fixture?.status?.short==='FT'&&Number.isFinite(Date.parse(f.fixture.date))&&Date.parse(f.fixture.date)<cutoff&&Date.parse(f.fixture.date)<Date.now()).sort((a,b)=>Date.parse(b.fixture.date)-Date.parse(a.fixture.date))[0];
-   if(!prior)continue;
-   const lineups=await call('fixtures/lineups',{fixture:prior.fixture.id,team:team.id});
-   const hit=lineups.find(x=>x.team?.id===team.id&&Array.isArray(x.startXI)&&x.startXI.length===11);
-   if(hit&&stamp===generation)out.push({side,date:prior.fixture.date,lineup:hit});
+   const fixtures=await call('fixtures',{team:team.id,last:10,status:'FT'});
+   const prior=fixtures.filter(f=>f.fixture?.status?.short==='FT'&&root.Korean.epoch(f.fixture)<Math.min(Date.now(),cutoff)).sort((a,b)=>root.Korean.epoch(b.fixture)-root.Korean.epoch(a.fixture)).slice(0,3);
+   const frames=[];
+   for(const f of prior){
+    if(stamp!==generation)return [];
+    try{
+     const lineups=await call('fixtures/lineups',{fixture:f.fixture.id,team:team.id});
+     const hit=lineups.find(x=>x.team?.id===team.id&&x.startXI?.length===11);
+     if(hit)frames.push({lineup:hit,date:new Date(root.Korean.epoch(f.fixture)).toISOString()})
+    }catch{}
+   }
+   const confirmed=official.value?.find(x=>x.team?.id===team.id&&x.startXI?.length===11);
+   const missing=(inj.value||[]).filter(x=>x.team?.id===team.id&&x.player?.type==='Missing Fixture');
+   const usable=frames.filter(x=>cutoff-Date.parse(x.date)<=45*86400000);
+   const lineup=confirmed||cutoff<=Date.now()?null:project(usable,missing.map(x=>x.player.id??x.player.name));
+   out.push({side,confirmed,frames,missing,injuryKnown:inj.status==='fulfilled',lineup,n:usable.length})
   }catch(e){if(stamp===generation)out.push({side,error:String(e.message||'이전 선발 조회 실패')})}
  }
- return stamp===generation?out:[];
+ return stamp===generation?out:[]
 }
 async function leagueSeason(code,season,force=false){
  const id=ids[code],year=Number(String(season).slice(0,4));if(!id||!Number.isInteger(year))throw Error('리그 또는 시즌 미지원');
@@ -137,7 +172,7 @@ async function leagueSeason(code,season,force=false){
  for(const x of fixtures){const f=x.fixture,h=x.teams?.home,a=x.teams?.away,s=f?.status?.short;
   if(!Number.isInteger(f?.id)||!h?.name||!a?.name||h.name===a.name||!Number.isFinite(root.Korean.epoch(f))||['PST','CANC','ABD','AWD','WO','SUSP'].includes(s))continue;
   const d=new Date(root.Korean.epoch(f)),score=[x.goals?.home,x.goals?.away];
-  out.push({league:code,date:root.Korean.clock(f),time:s==='TBD'?null:root.Korean.clock(f,'time'),kickoff:s==='TBD'?null:d.toISOString(),home:h.name,away:a.name,homeId:h.id,awayId:a.id,apiSeason:x.league?.season??year,homeLogo:h.logo,awayLogo:a.logo,liveScore:root.Model.validScore(score)?score:null,elapsed:f.status?.elapsed,score:s==='FT'&&root.Model.validScore(score)?score:null,fixtureId:f.id,apiStatus:s,source:'api'});
+  out.push({league:code,date:root.Korean.clock(f),time:s==='TBD'?null:root.Korean.clock(f,'time'),kickoff:s==='TBD'?null:d.toISOString(),home:h.name,away:a.name,venueCity:f.venue?.city,homeId:h.id,awayId:a.id,apiSeason:x.league?.season??year,homeLogo:h.logo,awayLogo:a.logo,liveScore:root.Model.validScore(score)?score:null,elapsed:f.status?.elapsed,score:s==='FT'&&root.Model.validScore(score)?score:null,fixtureId:f.id,apiStatus:s,source:'api'});
  }
  return [...new Map(out.map(x=>[x.fixtureId,x])).values()];
 }
@@ -154,5 +189,5 @@ async function report(item,force=false){
  const pairs=Object.entries(tasks),results=await Promise.allSettled(pairs.map(([,fn])=>fn()));
  if(stamp!==generation)throw Error('연결 변경');return Object.fromEntries(pairs.map(([k],i)=>[k,results[i]]));
 }
-root.ProviderV3={authenticate,disconnect,active,paid,usage,collect,schedule,confirmed,expected,leagueSeason,details,report,ids,describeError};
+root.ProviderV3={authenticate,disconnect,active,paid,usage,collect,schedule,confirmed,expected,leagueSeason,details,report,ids,describeError,project};
 })(globalThis);

@@ -80,7 +80,7 @@ const Performance47=(()=>{
   const box=$('perfCompare');box.replaceChildren();
   const row=(label,s)=>[label,s.n,pct(s.accuracy),fmt(s.brier),fmt(s.logloss),pct(s.ou),fmt(s.goalMAE)];
   if(history){
-   const rows=[row('현재 통계 모델 v3',E.summarize(items)),row('기존 모델 v2',E.summarize(items.map(x=>({...x,pred:x.baselineV2})))),row('리그 과거 결과 비율',E.summarize(items.map(x=>({...x,pred:x.prior})))),row('균등 확률 (33.3%)',E.summarize(items.map(x=>({...x,pred:{p:[1/3,1/3,1/3]}}))))];
+   const rows=[row('현재 모델 v4 · Elo',E.summarize(items)),row('이전 모델 v3',E.summarize(items.map(x=>({...x,pred:x.pred.baselineV3})))),row('기존 모델 v2',E.summarize(items.map(x=>({...x,pred:x.baselineV2})))),row('리그 과거 결과 비율',E.summarize(items.map(x=>({...x,pred:x.prior})))),row('균등 확률 (33.3%)',E.summarize(items.map(x=>({...x,pred:{p:[1/3,1/3,1/3]}}))))];
    box.append(table(['모델','경기','적중률','Brier','로그 손실','O/U 적중률','득점 MAE'],items.length?rows:[]),el('p','동일 과거 경기로 비교합니다. 리그 비율 기준은 경기일 이전의 결과에만 기반하며 O/U 또는 득점을 예측하지 않습니다.','muted'));
    const trial=E.temperatureTrial(items);
    box.append(el('h3','확률 보정 실험 · Temperature Scaling'));
@@ -88,7 +88,7 @@ const Performance47=(()=>{
    box.append(el('p','보정 학습 '+trial.trainN+'경기 / '+trial.cutoff+' 이후 테스트 '+trial.testN+'경기 · T = '+trial.temperature.toFixed(2),'muted'),table(['모델','Brier','로그 손실','ECE'],[['보정 전',fmt(trial.raw.brier),fmt(trial.raw.logloss),pct(trial.rawECE)],['보정 후',fmt(trial.calibrated.brier),fmt(trial.calibrated.logloss),pct(trial.calibratedECE)]]),el('p','승무패 확률만 실험합니다. 별도 테스트에서 비교하며 현재 운영 모델에 자동 적용하지 않습니다.','muted'));
   }else{
    const pairs=items.filter(x=>E.validPred(x.record?.baselineV2));
-   box.append(table(['모델','경기','적중률','Brier','로그 손실','O/U 적중률','득점 MAE'],pairs.length?[row('저장 당시 v3',E.summarize(pairs)),row('동시에 저장된 v2',E.summarize(pairs.map(x=>({...x,pred:x.record.baselineV2}))))]:[],'동시에 저장된 v2/v3 종료 경기 쌍이 쌓이면 비교합니다.'));
+   box.append(table(['모델','경기','적중률','Brier','로그 손실','O/U 적중률','득점 MAE'],pairs.length?[row('저장 당시 모델',E.summarize(pairs)),row('동시에 저장된 v2',E.summarize(pairs.map(x=>({...x,pred:x.record.baselineV2}))))]:[],'동시에 저장된 v2/v3 종료 경기 쌍이 쌓이면 비교합니다.'));
    box.append(el('h3','국내 입력 배당 기준 비교'));
    const market=items.filter(x=>Array.isArray(x.record?.market?.p));
    box.append(table(['모델','경기','적중률','Brier','로그 손실'],market.length?[row('저장 당시 모델',E.summarize(market)).slice(0,5),row('입력 배당 마진 제거',E.summarize(market.map(x=>({...x,pred:x.record.market})))).slice(0,5)]:[],'사전 예측 저장 시 이미 입력되어 있던 국내 배당이 있는 종료 경기만 비교합니다.'),el('p','개인 입력값 기준이며 공식 마감 배당이 아닙니다. 실제 거래 및 마감 배당 데이터가 없어 ROI·CLV는 집계하지 않습니다.','muted'));
