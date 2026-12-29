@@ -35,5 +35,33 @@ personAdd('손흥민','Son Heung-min','Heung-Min Son','H. Son');personAdd('이�
 personAdd('엘링 홀란','Erling Haaland','E. Haaland');personAdd('모하메드 살라','Mohamed Salah','M. Salah');personAdd('부카요 사카','Bukayo Saka','B. Saka');personAdd('마르틴 외데고르','Martin Odegaard','M. Odegaard');personAdd('데클런 라이스','Declan Rice','D. Rice');personAdd('콜 파머','Cole Palmer','C. Palmer');personAdd('브루누 페르난데스','Bruno Fernandes','B. Fernandes');personAdd('필 포든','Phil Foden','P. Foden');personAdd('베르나르두 실바','Bernardo Silva');personAdd('버질 반 다이크','Virgil van Dijk','V. van Dijk');personAdd('알리송','Alisson','Alisson Becker');personAdd('마츠 셀스','Matz Sels','M. Sels');personAdd('네코 윌리엄스','Neco Williams');personAdd('모라토','Morato');personAdd('자이르 쿠냐','Jair Cunha');personAdd('니콜라 밀렌코비치','Nikola Milenkovic','N. Milenkovic');personAdd('이브라힘 상가레','Ibrahim Sangare','I. Sangare');personAdd('엘리엇 앤더슨','Elliot Anderson','E. Anderson');personAdd('모건 깁스 화이트','Morgan Gibbs-White','M. Gibbs-White');personAdd('오마리 허친슨','Omari Hutchinson','O. Hutchinson');personAdd('크리스 우드','Chris Wood','C. Wood');personAdd('이고르 헤수스','Igor Jesus');
 personAdd('킬리안 음바페','Kylian Mbappe','K. Mbappe');personAdd('비니시우스 주니오르','Vinicius Junior','Vinicius Jr.');personAdd('주드 벨링엄','Jude Bellingham','J. Bellingham');personAdd('라민 야말','Lamine Yamal','L. Yamal');personAdd('하피냐','Raphinha');personAdd('페드리','Pedri');personAdd('해리 케인','Harry Kane','H. Kane');personAdd('자말 무시알라','Jamal Musiala','J. Musiala');personAdd('우스만 뎀벨레','Ousmane Dembele','O. Dembele');personAdd('리오넬 메시','Lionel Messi','L. Messi');personAdd('크리스티아누 호날두','Cristiano Ronaldo','C. Ronaldo');personAdd('펩 과르디올라','Pep Guardiola','P. Guardiola');personAdd('미켈 아르테타','Mikel Arteta','M. Arteta');personAdd('아르네 슬롯','Arne Slot','A. Slot');
 const person=n=>players[norm(n)]||String(n||'미확인');
-const api={team,person,norm,same,status,league,leagueName,term,clock,epoch,shiftDay,dayLabel};if(typeof module==='undefined')root.Korean=api;else module.exports=api;
+// OpenFootball supplies local wall times. Use the league clock, never the device zone.
+const zones={en:'Europe/London',es:'Europe/Madrid',de:'Europe/Berlin',it:'Europe/Rome',fr:'Europe/Paris',nl:'Europe/Amsterdam',pt:'Europe/Lisbon',jp:'Asia/Tokyo',kr:'Asia/Seoul',br:'America/Sao_Paulo'};
+const formatters=new Map();
+function publicKST(m){
+ if(m.kst||['api','fd'].includes(m.source))return m;
+ const zone=zones[m.league?.split('.')[0]],raw={...m,localDate:m.date,localTime:m.time,time:null,kst:false};
+ const parts=/^(\d{1,2}):(\d{2})(?:\s*(Z|[+-]\d{2}:?\d{2}))?$/.exec(m.time||'');
+ if(!parts||+parts[1]>23||+parts[2]>59)return raw;
+ const wall=m.date+'T'+parts[1].padStart(2,'0')+':'+parts[2]+':00';
+ const base=Date.parse(wall+'Z');
+ if(!Number.isFinite(base))return raw;
+ let instant;
+ if(parts[3])instant=Date.parse(wall+parts[3]);
+ else if(zone){
+  if(!formatters.has(zone))formatters.set(zone,new Intl.DateTimeFormat('en-GB',{timeZone:zone,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}));
+  const local=ms=>{
+   const t=Object.fromEntries(formatters.get(zone).formatToParts(ms).map(x=>[x.type,+x.value]));
+   return Date.UTC(t.year,t.month-1,t.day,t.hour,t.minute)
+  };
+  const offsets=new Set([-43200000,43200000].map(delta=>local(base+delta)-(base+delta)));
+  const valid=[...offsets].map(offset=>base-offset).filter(ms=>local(ms)===base);
+  if(valid.length===1)instant=valid[0];
+ }
+ if(!Number.isFinite(instant))return raw;
+ const kickoff=new Date(instant).toISOString();
+ return {...raw,kst:true,kickoff,date:clock(kickoff),time:clock(kickoff,'time')};
+}
+function matchTime(m){return m.time&&(m.kst||['api','fd'].includes(m.source))?m.time+' KST':m.kst===false?'한국 날짜 미정':'시간 미정'}
+const api={publicKST,matchTime,team,person,norm,same,status,league,leagueName,term,clock,epoch,shiftDay,dayLabel};if(typeof module==='undefined')root.Korean=api;else module.exports=api;
 })(globalThis);

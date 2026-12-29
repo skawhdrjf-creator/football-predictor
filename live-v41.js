@@ -7,17 +7,17 @@ const list=$('liveList'),detail=$('liveDetail'),status=$('liveStatus');
 $('liveDate').value=date();
 for(const [id,n] of Object.entries(Korean.league)){const o=el('option',n);o.value=id;$('liveLeague').append(o)}
 function codeById(id){return Object.keys(ProviderV3.ids).find(k=>ProviderV3.ids[k]===id)}
-function fallback(day){source='public';entries=rows.filter(m=>m.date===day&&!['api','fd'].includes(m.source)).map(m=>({public:true,m,league:{id:ProviderV3.ids[m.league],name:names[m.league]},teams:{home:{name:m.home},away:{name:m.away}},fixture:{id:Model.key(m),status:{short:Model.validScore(m.score)?'FT':m.date<date()?'UNKNOWN':'NS'}} ,goals:{home:m.score?.[0]??null,away:m.score?.[1]??null}}));}
+function fallback(day){source='public';entries=rows.filter(m=>m.date===day&&m.kst!==false&&!['api','fd'].includes(m.source)).map(m=>({public:true,m,league:{id:ProviderV3.ids[m.league],name:names[m.league]},teams:{home:{name:m.home},away:{name:m.away}},fixture:{id:Model.key(m),status:{short:Model.validScore(m.score)?'FT':m.date<date()?'UNKNOWN':'NS'}} ,goals:{home:m.score?.[0]??null,away:m.score?.[1]??null}}));}
 function matchesFilter(x){const l=$('liveLeague').value,f=$('liveFilter').value,s=x.fixture.status?.short;const q=$('liveSearch').value.trim().toLowerCase(),fav=$('liveFavorites').getAttribute('aria-pressed')==='true';return(!fav||arr('football:v43:liveFavorites').includes(String(x.fixture.id)))&&(!q||[x.teams.home.name,x.teams.away.name,kt(x.teams.home.name),kt(x.teams.away.name),leagueName(x)].join(' ').toLowerCase().includes(q))&&(l==='all'||String(x.league?.id)===l)&&(f==='all'||f==='playing'&&!x.public&&playing.has(s)||f==='upcoming'&&(s==='NS'||s==='TBD')||f==='finished'&&finished.has(s))}
 function scoreText(x){return Number.isInteger(x.goals?.home)&&Number.isInteger(x.goals?.away)?x.goals.home+' : '+x.goals.away:'– : –'}
-function timeText(x){return x.public?'한국 시간 미확인':x.fixture.status?.short==='TBD'?'시간 미정':fmt(x.fixture,'time')+' KST'}
+function timeText(x){return x.public?Korean.matchTime(x.m):x.fixture.status?.short==='TBD'?'시간 미정':fmt(x.fixture,'time')+' KST'}
 function leagueName(x){return Korean.leagueName(x.league)}
 function paintDates(){const day=$('liveDate').value;const strip=$('dateStrip');strip.replaceChildren();for(let i=-2;i<=2;i++){const d=Korean.shiftDay(day,i);if(!d)continue;const b=el('button',null,'date-chip');b.append(el('small',d===date()?'오늘':'일월화수목금토'[new Date(d+'T12:00:00Z').getUTCDay()]+'요일'),el('strong',d.slice(5).replace('-','.')));b.setAttribute('aria-pressed',String(d===day));b.onclick=()=>{$('liveDate').value=d;refresh()};strip.append(b)}}
 function render(){
  paintDates();list.replaceChildren();
  const sel=$('liveLeague'),old=sel.value;const all=el('option','전체 리그');all.value='all';sel.replaceChildren(all);
  const options=new Map(Object.entries(Korean.league));for(const x of entries)if(x.league?.id!=null)options.set(String(x.league.id),leagueName(x));for(const [id,n] of options){const o=el('option',n);o.value=id;sel.append(o)}sel.value=options.has(old)?old:'all';
- const filtered=entries.filter(matchesFilter).sort((a,b)=>(Korean.epoch(a.fixture)||0)-(Korean.epoch(b.fixture)||0));
+ const filtered=entries.filter(matchesFilter).sort((a,b)=>(Korean.epoch(a.m?.kickoff||a.fixture)||0)-(Korean.epoch(b.m?.kickoff||b.fixture)||0));
  const totals=el('div',null,'list-summary');totals.append(el('strong',filtered.length+'경기'),el('small','진행 중 '+filtered.filter(x=>!x.public&&playing.has(x.fixture.status?.short)).length+' · 종료 '+filtered.filter(x=>finished.has(x.fixture.status?.short)).length));list.append(totals);
  if(!filtered.length){list.append(el('p','조회된 경기 없음 · 날짜, 검색 또는 공급 범위 확인','muted'));return}
  list.append(el('h3',$('liveDate').value+' ('+'일월화수목금토'[new Date($('liveDate').value+'T12:00:00Z').getUTCDay()]+')','date-divider'));
@@ -69,7 +69,7 @@ function show(x){
  };detail.append(b)}
  if(!m&&!x.public&&!code)detail.append(el('p','이 대회는 실시간 경기 정보만 제공하며 통계 예측 모델의 지원 리그에는 아직 포함되지 않습니다.','muted'));
  if(globalThis.Report44)Report44.attach(detail,m||null,m?rows:[],x.public?null:x,()=>rev===detailRev);
- if(x.public){detail.append(el('p','공개 기록의 원본 날짜는 한국 시간으로 검증되지 않았으며 실시간 점수·확정 선발이 없습니다.','muted'));return}
+ if(x.public){detail.append(el('p','리그 현지 시각을 한국 시간으로 환산했습니다. 공개 기록에는 실시간 점수·확정 선발이 없습니다.','muted'));return}
  const official=el('div',null,'lineup-wrap'),pred=el('div',null,'lineup-wrap');detail.append(el('h3','확정 선발 명단'),official,el('h3','예상 선발 명단'),pred);
  const loadOfficial=el('button','공식 선발 조회'),loadPred=el('button','직전 경기 선발 기반 예상 조회');
  official.append(el('p','공급원에서 선발 11명을 제공하는 경우 확인할 수 있습니다.','muted'),loadOfficial);

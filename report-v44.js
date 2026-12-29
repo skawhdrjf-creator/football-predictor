@@ -22,7 +22,7 @@ function standingsTable(box,lines,m){if(!lines.length){empty(box);return}box.app
 function headTable(box,games,m){if(!games.length){empty(box);return}box.append(table(['날짜','홈팀','스코어','원정팀'],games.map(g=>[g.date.slice(2),kt(g.home),g.score.join(':'),kt(g.away)])));
  let w=0,d=0,l=0;for(const g of games){const h=same(g.home,m.home),s=h?g.score:[g.score[1],g.score[0]];w+=s[0]>s[1];d+=s[0]===s[1];l+=s[0]<s[1]}box.append(el('p',kt(m.home)+' 기준 '+w+'승 '+d+'무 '+l+'패','report-summary'))
 }
-function upcoming(box,history,m){const a=history.filter(g=>g.date>=date()&&g.date>=m.date&&!valid(g.score)&&!(g.date===m.date&&same(g.home,m.home)&&same(g.away,m.away))&&(same(g.home,m.home)||same(g.away,m.home)||same(g.home,m.away)||same(g.away,m.away))).sort((a,b)=>a.date.localeCompare(b.date)).slice(0,10);if(!a.length){empty(box);return}box.append(table(['날짜','시간','홈팀','원정팀'],a.map(g=>[g.date.slice(2),['api','fd'].includes(g.source)&&g.time?g.time:'—',kt(g.home),kt(g.away)])))}
+function upcoming(box,history,m){const a=history.filter(g=>g.kst!==false&&g.date>=date()&&g.date>=m.date&&!valid(g.score)&&!(g.date===m.date&&same(g.home,m.home)&&same(g.away,m.away))&&(same(g.home,m.home)||same(g.away,m.home)||same(g.home,m.away)||same(g.away,m.away))).sort((a,b)=>a.date.localeCompare(b.date)).slice(0,10);if(!a.length){empty(box);return}box.append(table(['날짜','시간','홈팀','원정팀'],a.map(g=>[g.date.slice(2),Korean.matchTime(g),kt(g.home),kt(g.away)])))}
 function mountHistory(root,m,history){
  const local=history.filter(r=>r.league===m.league),cutoff=m.date<date()?m.date:date();
  const localPrior=local.filter(r=>r.date<cutoff&&valid(r.score));

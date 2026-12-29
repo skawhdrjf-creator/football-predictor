@@ -1,4 +1,4 @@
-const CACHE='football-pwa-v4.8.0',ASSET_VERSION='4.8.0';
+const CACHE='football-pwa-v4.8.1',ASSET_VERSION='4.8.1';
 const FILES=['./','./index.html','./board.js','./app.js','./evaluation-v47.js','./performance-v47.js','./model.js','./model-v3.js','./context.js','./provider.js','./free-v46.js','./ui-v3.js','./style-v4.css','./analytics-v4.js','./report-v44.js','./domestic-v45.js','./enhance-v4.js','./korean.js','./live-v41.js','./manifest.webmanifest','./icon-192.png','./icon-512.png'].map(x=>/\.(js|css|webmanifest)$/.test(x)?x+'?v='+ASSET_VERSION:x);
 self.addEventListener('install',e=>e.waitUntil((async()=>{const c=await caches.open(CACHE);await c.addAll(FILES.map(x=>new Request(x,{cache:'reload'})));await self.skipWaiting()})()));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('football-pwa-')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));

@@ -46,7 +46,7 @@ async function loadLeague(code,force=false){
   if(data[0].rows.length)return {rows:Model.merge(data.flatMap(x=>x.rows)),data,seasons,fd:true,warning:warning?'API-Football 실패 후 무료 공급원 사용':undefined};
   warning=results[0].status==='rejected'?String(results[0].reason?.message||'무료 API 조회 실패'):'무료 API 최신 시즌 미제공';
  }
- const data=await Promise.all(seasons.map(s=>fetchSeason(code,s,force)));return {rows:Model.merge(data.flatMap(x=>x.rows)),data,seasons,warning};
+ const data=await Promise.all(seasons.map(s=>fetchSeason(code,s,force)));return {rows:Model.merge(data.flatMap(x=>x.rows).map(Korean.publicKST)),data,seasons,warning};
 }
 async function refresh(force=false){
  const id=++seq,code=$('league').value;busy=true;put(cacheKey+'league',code);$('refresh').disabled=true;$('status').textContent=(ProviderV3.paid()||globalThis.Free46?.active())?'최신 API 경기 기록 불러오는 중…':'공개 경기 기록 불러오는 중…';$('analysis').hidden=true;$('fixtures').classList.toggle('detail-open',false);selected=null;rows=[];$('emptyAnalysis').hidden=false;$('matches').replaceChildren();$('testResult').replaceChildren();$('compareResult').replaceChildren();$('testLeague').textContent=names[code];
@@ -54,7 +54,7 @@ async function refresh(force=false){
  if(id!==seq)return;
  rows=result.rows;busy=false;$('refresh').disabled=false;
  const available=result.data.filter(x=>x.rows.length),latest=rows.filter(x=>Model.validScore(x.score)&&x.date<date()).at(-1)?.date;
- $('status').textContent=available.length? (result.api?'API-Football · ':result.fd?'Football-data.org · 무료 지연 점수 · ':'공개 기록 · ')+'수집 '+rows.length+'경기 · 최신 결과 '+(latest||'없음')+' · '+result.seasons.map((s,i)=>s+' '+({api:'API-Football',fd:'무료 API',online:'온라인',cache:'캐시',stale:'이전 저장본',missing:'미제공'}[result.data[i].state])).join(' / '):'공급원이 해당 리그를 제공하지 않거나 연결에 실패했습니다. 다른 리그를 선택하거나 다시 시도하세요.';
+ $('status').textContent=available.length? (result.api?'API-Football · ':result.fd?'Football-data.org · 무료 지연 점수 · ':'공개 기록 · 리그 현지 시각을 한국 시간으로 환산 · ')+'수집 '+rows.length+'경기 · 최신 결과 '+(latest||'없음')+' · '+result.seasons.map((s,i)=>s+' '+({api:'API-Football',fd:'무료 API',online:'온라인',cache:'캐시',stale:'이전 저장본',missing:'미제공'}[result.data[i].state])).join(' / '):'공급원이 해당 리그를 제공하지 않거나 연결에 실패했습니다. 다른 리그를 선택하거나 다시 시도하세요.';
  if(result.warning)$('status').textContent+=' · '+result.warning+(result.fd?'':' · 공개 기록으로 대체');
  const gap=latest?ModelV3.days(date(),latest):null;if(gap!==null&&gap>14){$('status').textContent+=' · 주의: 최근 결과가 '+gap+'일 전입니다. 시즌 휴식 또는 데이터 지연.';} $('status').className=!available.length||gap>14||result.warning?'error':'muted';renderMatches();
  if(globalThis.Performance47)Performance47.processLeague(rows);else reconcile(code,rows);renderRecords();if(globalThis.V4)V4.refresh();return rows;
@@ -62,14 +62,14 @@ async function refresh(force=false){
 const refreshLeagueForLive=()=>refresh();
 function renderMatches(){
  const box=$('matches');box.replaceChildren();const today=date(),period=$('period').value,q=$('teamSearch').value.trim().toLowerCase(),fav=new Set(arr('football:v4:favorites')),only=$('favoritesOnly').getAttribute('aria-pressed')==='true';
- let matches=rows.filter(m=>period==='today'?m.date===today:period==='past'?m.date<=today&&Model.validScore(m.score):m.date>=today&&!Model.validScore(m.score));
+ let matches=rows.filter(m=>period==='today'?m.kst!==false&&m.date===today:period==='past'?m.date<=today&&Model.validScore(m.score):m.date>=today&&!Model.validScore(m.score));
  if(period==='past')matches=matches.reverse();
  matches=matches.filter(m=>(!q||(m.home+' '+m.away+' '+kt(m.home)+' '+kt(m.away)).toLowerCase().includes(q))&&(!only||fav.has(Model.key(m))));
  if(!matches.length){box.append(el('p',busy?'데이터 확인 중…':'조건에 맞는 경기 데이터가 없습니다. 검색 또는 기간을 변경하세요.','muted'));return}
  const shown=Board.controls(box,matches,JSON.stringify([period,q,only,$('league').value])),history=Evaluation47.asOfRows(rows,Date.now());let lastDay='';
- for(const [i,m] of shown.entries()){if(lastDay!==m.date){lastDay=m.date;box.append(el('h3',m.date+' ('+'일월화수목금토'[new Date(m.date+'T12:00:00Z').getUTCDay()]+')','date-divider'))}const wrap=el('div',null,'match-wrap'),b=el('button',null,'match'),k=Model.key(m);b.classList.toggle('selected',Boolean(selected?.m&&Model.key(selected.m)===k));
+ for(const [i,m] of shown.entries()){if(lastDay!==m.date+m.kst){lastDay=m.date+m.kst;box.append(el('h3',(m.kst===false?'현지 날짜 · ':'한국 시간 · ')+m.date+' ('+'일월화수목금토'[new Date(m.date+'T12:00:00Z').getUTCDay()]+')','date-divider'))}const wrap=el('div',null,'match-wrap'),b=el('button',null,'match'),k=Model.key(m);b.classList.toggle('selected',Boolean(selected?.m&&Model.key(selected.m)===k));
  const s=['api','fd'].includes(m.source)?m.apiStatus:Model.validScore(m.score)?'FT':m.date<today?'UNKNOWN':'NS';
- const head=el('div',null,'match-meta');head.append(el('small',names[m.league]),stateTag(s,m.elapsed),el('small',['api','fd'].includes(m.source)?(m.time?m.time+' KST':'시간 미정'):'한국 시간 미확인'));
+ const head=el('div',null,'match-meta');head.append(el('small',names[m.league]),stateTag(s,m.elapsed),el('small',Korean.matchTime(m)));
  const score=m.liveScore||m.score;const row=scoreRow(m.home,m.away,m.homeLogo,m.awayLogo,Model.validScore(score)?score.join(' : '):'– : –');
  b.append(head,row);Board.info(b,m,s,history);
  b.onclick=()=>{showAnalysis(m);renderMatches()};
@@ -83,7 +83,7 @@ function probabilityCard(box,p){
  const r=el('div',null,'row');r.append(el('strong','오버 2.5 '+pct(p.over)),el('strong','언더 2.5 '+pct(p.under)));const meter=el('div',null,'meter'),fill=el('i');fill.style.width=pct(p.over);meter.append(fill);box.append(r,meter);
 }
 function showAnalysis(m){
- const box=$('analysis');$('emptyAnalysis').hidden=true;box.hidden=false;detailHeader($('fixtures'),box,m.home,m.away,m.homeLogo,m.awayLogo,Model.validScore(m.liveScore||m.score)?(m.liveScore||m.score).join(' : '):'– : –',m.date+' · '+(['api','fd'].includes(m.source)?(m.time||'시간 미정')+' KST':'한국 시간 미확인')+' · '+names[m.league],stateTag(m.apiStatus||(m.score?'FT':'NS'),m.elapsed));
+ const box=$('analysis');$('emptyAnalysis').hidden=true;box.hidden=false;detailHeader($('fixtures'),box,m.home,m.away,m.homeLogo,m.awayLogo,Model.validScore(m.liveScore||m.score)?(m.liveScore||m.score).join(' : '):'– : –',(m.kst===false?'현지 '+m.date:m.date)+' · '+Korean.matchTime(m)+' · '+names[m.league],stateTag(m.apiStatus||(m.score?'FT':'NS'),m.elapsed));
  const p=ModelV3.predict(Evaluation47.asOfRows(rows,Date.now()),m);selected={m,p};if(!p){box.append(el('p','과거 경기 수가 부족해 분석할 수 없습니다. 최소 리그 30경기와 팀별 3경기가 필요합니다.','error'));if(globalThis.Report44)Report44.attach(box,m,rows,Report44.itemFor(m),()=>selected?.m===m);if(innerWidth<=1050)box.scrollIntoView({behavior:'smooth',block:'start'});return}
  box.append(el('small','최근 5경기 · 오른쪽이 최신'),Board.form(m,Evaluation47.asOfRows(rows,Date.now())));box.append(el('h3','승무패 · 예상 득점','detail-section-title'));probabilityCard(box,p);
  box.append(el('p','리그 '+p.training+'경기 · 최근 5·10·20경기 · 리그 평균 및 일정 보정','muted'));
@@ -124,3 +124,18 @@ $('apiConnect').onclick=async()=>{
 $('apiDisconnect').onclick=()=>{authAttempt++;ProviderV3.disconnect();if(globalThis.Live41)Live41.reset();$('apiStatus').className='muted';$('apiStatus').textContent='연결 해제';$('apiKey').value='';$('apiQuota').replaceChildren();$('apiConnect').disabled=false;refresh()};
 legacyTeams();renderRecords();if(globalThis.Domestic45)Domestic45.bind();if(globalThis.Free46)Free46.bind();refresh();setInterval(()=>{if(navigator.onLine&&!document.hidden&&!busy){if(!selected)refresh();else globalThis.Performance47?.backgroundCurrent()}},15*60*1000);
 if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js').catch(()=>{});
+
+
+// Roll over "today" in Seoul even when the tab stays open overnight.
+let lastSeoulDate=date();
+function syncSeoulDay(){
+ const now=date();
+ if(document.hidden||now===lastSeoulDate)return;
+ if($('liveDate').value===lastSeoulDate&&!$('live').classList.contains('detail-open')){
+  Live41.goToDate(now);if(!$('live').hidden)Live41.open()
+ }
+ lastSeoulDate=now;$('todayLabel').textContent=now+' · 한국 시간 기준';
+ renderMatches();V4.overview()
+}
+setInterval(syncSeoulDay,30000);
+document.addEventListener?.('visibilitychange',syncSeoulDay);
