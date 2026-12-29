@@ -157,6 +157,13 @@ function probabilityCard(box,p){
  ['홈승','무승부','원정승'].forEach((s,i)=>{const a=el('div');a.append(el('b',pct(p.p[i])),el('small',s));probabilities.append(a)});
  const strip=el('div',null,'prob-strip');p.p.forEach((v,i)=>{const f=el('span');f.className='prob-seg seg'+i;f.style.width=pct(v);f.title=['홈승','무승부','원정승'][i]+' '+pct(v);strip.append(f)});box.append(probabilities,strip,el('small','가장 가능성 높은 개별 스코어'),el('div',p.best.join(' : '),'score'),el('p','예상 득점 '+p.lh.toFixed(2)+' : '+p.la.toFixed(2),'muted'));
  const r=el('div',null,'row');r.append(el('strong','오버 2.5 '+pct(p.over)),el('strong','언더 2.5 '+pct(p.under)));const meter=el('div',null,'meter'),fill=el('i');fill.style.width=pct(p.over);meter.append(fill);box.append(r,meter);
+ const draws=AnalyticsV4.distribution(p.lh,p.la).scores.filter(x=>x.h===x.a).slice(0,3);
+ const panel=el('div',null,'draw-panel'),cells=el('div',null,'prediction-strip');
+ panel.append(el('strong','무승부 확률 '+pct(p.p[1])));
+ for(const x of draws){
+  const c=el('span',null,'prediction-cell');c.append(el('b',x.h+' : '+x.a),el('small',pct(x.p)));cells.append(c)
+ }
+ panel.append(cells,el('small','전체 경기 결과 중 각 동점 스코어의 확률 · 상위 3개'));box.append(panel);
 }
 function showAnalysis(m){
  if(allMode()&&focusCode!==m.league)setScope(m.league);const rows=leagueRows(m.league);

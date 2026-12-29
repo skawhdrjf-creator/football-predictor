@@ -234,3 +234,9 @@
 .squad-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(140px,100%),1fr));gap:4px}
 .squad-list span{padding:6px;background:var(--panel);font-size:12px;overflow-wrap:anywhere}
 .squad-panel details{padding:6px;margin-top:6px;font-size:12px}
+.pick-head{flex-wrap:wrap}
+.pick-head button{padding-inline:7px;font-size:12px}
+.draw-panel{border:1px solid var(--border);background:var(--board-soft);padding:10px;margin:12px 0;border-radius:6px}
+.draw-panel>strong{color:var(--accent)}
+.draw-panel .prediction-cell{flex-wrap:wrap;background:var(--panel)}
+.draw-panel>small{display:block;margin-top:6px;font-size:11px}

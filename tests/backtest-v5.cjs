@@ -17,4 +17,7 @@ for(const y of [2024,2025]){
  const test=games(y),rows=M.merge([...games(y-1),...test]);let data=[];
  for(const m of test){const p=V.predict(rows,m);if(p)data.push([p.baselineV3,p,m.score])}all.push(...data);console.log(l,data.length,metrics(data))}
  console.log(y,all.length,metrics(all))
+ const draws=list=>list.filter(([,p,s])=>s[0]===s[1]).length;
+ const high=all.filter(([,p])=>p.p[1]>=0.30);
+ console.log('draws overall, n, draws >=30%, n',draws(all),all.length,draws(high),high.length)
 }

@@ -11,3 +11,6 @@ assert.equal(run([m])[0].label,'홈승');assert.equal(run([m],true)[0].label,'2.
 for(const opt of [{last:'2026-12-01'},{n:4},{prob:.54},{apiStatus:'1H'},{score:[1,0]},{liveScore:[0,0]},{kickoff:null},{kickoff:new Date(now).toISOString()},{kickoff:new Date(now+8*86400000).toISOString()}])assert.equal(run([{...m,...opt}]).length,0);
 const best=run([.56,.70,.65,.62].map(prob=>({...m,prob})));assert.equal(best.length,3);assert.equal(best[0].prob,.70);assert.equal(best[2].prob,.62);
 console.log('OK: picks filters, ranking and both markets');
+const drawRank=rank([.18,.27,.25,.26].map(d=>({...m,d})),()=>[],now,'draw',(_,g)=>({...predict(_,g),p:[.5,g.d,.5-g.d]})).list;
+assert.equal(drawRank.length,3);assert.equal(drawRank[0].label,'무승부');assert.equal(drawRank[0].prob,.27);assert.equal(drawRank[2].prob,.25);
+assert.equal(run([{...m,last:'2026-08-01'}],'draw').length,0);
