@@ -217,3 +217,15 @@
 #coverage{margin:0 0 10px;padding:0;border:none;background:var(--board-soft);border-radius:5px}
 #coverage summary{font-size:12px;color:var(--accent);padding:8px;cursor:pointer}
 #leagueCoverage div{padding:7px 9px;border-top:1px solid var(--border);font-size:11px}
+#picks{margin:9px 0 12px;border:1px solid var(--board-edge);border-radius:6px;overflow:hidden}
+.pick-head,.pick-title{display:flex;align-items:center;gap:6px}
+.pick-head{background:#164747;color:white;padding:5px 9px;font-size:14px}
+.pick-head strong,.pick-title strong{flex:1;overflow-wrap:anywhere}
+.pick-head button{background:transparent;border:1px solid #ffffff55;padding:4px 9px;min-height:32px;font-size:12px}
+.pick-head [aria-pressed=true]{background:#ffe299;color:#293638}
+.pick-row{display:block;width:100%;text-align:left;background:var(--panel);border:0;border-bottom:1px solid var(--board-edge);border-radius:0;padding:9px}
+.pick-row small{font-size:11px;font-weight:500}
+.pick-title{margin:4px 0;font-size:13px}
+.pick-title b{color:var(--accent);white-space:nowrap}
+#picks>p,#picks details{margin:0;padding:7px 9px;border:none;font-size:12px}
+#picks summary{font-size:11px;color:var(--muted)}
