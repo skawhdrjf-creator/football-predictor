@@ -23,7 +23,7 @@ async function raw(conf,path,params,force=false){
  const hit=cache.get(id);if(!force&&hit&&Date.now()-hit.at<180000)return hit.promise;
  const now=Date.now();times=times.filter(t=>now-t<60000);if(times.length>=8)throw Error('무료 API 앱 요청 한도 · 1분 후 다시 시도');times.push(now);
  const promise=(async()=>{const c=new AbortController(),timer=setTimeout(()=>c.abort(),10000);
- try{const res=await fetch(conf.url+id,{method:'GET',headers:conf.headers,signal:c.signal,cache:'no-store'});
+ try{const res=await fetch(conf.url+id,{method:'GET',redirect:'error',headers:conf.headers,signal:c.signal,cache:'no-store'});
  if(stamp!==generation)throw Error('연결 변경');
  if(res.status===401||res.status===403)throw Error('인증 또는 공급 범위 제한 · 키와 무료 플랜을 확인하세요.');
  if(res.status===429)throw Error('공급원 요청 한도 · 잠시 후 다시 시도');
@@ -65,7 +65,7 @@ function bind(){
  const b=$('freeConnect'),s=$('freeStatus');if(!b)return;
  let attempt=0;
  const updateMode=()=>{$('freeWorkerFields').hidden=$('freeMode').value!=='worker';$('freeKeyLabel').textContent=$('freeMode').value==='worker'?'Worker 접속용 비밀키':'Football-data.org API 키'};
- $('freeMode').onchange=updateMode;updateMode();
+ $('freeMode').onchange=()=>{$('freeKey').value='';updateMode()};updateMode();
  b.onclick=async()=>{const k=$('freeKey').value,mode=$('freeMode').value,url=$('freeWorkerUrl').value;const a=++attempt;b.disabled=true;$('freeKey').value='';s.textContent='무료 API 확인 중…';const result=await authenticate(mode,k,url);if(a!==attempt||result.cancelled)return;b.disabled=false;s.className=result.ok?'ok':'error';s.textContent=result.ok?'✓ 무료 API 인증 완료 · 일정 및 지연 점수 제공':result.error;if(globalThis.Live41)Live41.reset();refresh(true)};
  $('freeDisconnect').onclick=()=>{attempt++;disconnect();b.disabled=false;$('freeKey').value='';s.className='muted';s.textContent='연결 해제';if(globalThis.Live41)Live41.reset();refresh()};
 }

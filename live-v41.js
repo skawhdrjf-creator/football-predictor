@@ -22,11 +22,11 @@ function render(){
  if(!filtered.length){list.append(el('p','조회된 경기 없음 · 날짜, 검색 또는 공급 범위 확인','muted'));return}
  list.append(el('h3',$('liveDate').value+' ('+'일월화수목금토'[new Date($('liveDate').value+'T12:00:00Z').getUTCDay()]+')','date-divider'));
  const favorites=new Set(arr('football:v43:liveFavorites'));
- for(const x of filtered.slice(0,200)){const key=String(x.fixture.id),wrap=el('div',null,'match-wrap'),b=el('button',null,'live-match');b.classList.toggle('is-live',!x.public&&playing.has(x.fixture.status?.short));
+ for(const [i,x] of filtered.slice(0,200).entries()){const key=String(x.fixture.id),wrap=el('div',null,'match-wrap'),b=el('button',null,'live-match');b.classList.toggle('is-live',!x.public&&playing.has(x.fixture.status?.short));
  const r=el('div',null,'match-meta');r.append(el('small',leagueName(x)+(x.free?' · 지연':'')),stateTag(x.fixture.status?.short,x.fixture.status?.elapsed),el('small',timeText(x)));
  b.append(r,scoreRow(x.teams.home.name,x.teams.away.name,x.teams.home.logo,x.teams.away.logo,scoreText(x)));if(globalThis.Domestic45){const domestic=Domestic45.mini(x.public?x.m:x.free?Free46.toRow(x):null,x.public||x.free?null:x);if(domestic)b.append(domestic)}
  const ht=x.score?.halftime;if(!x.public&&Number.isInteger(ht?.home)&&Number.isInteger(ht?.away))b.append(el('small','전반 '+ht.home+' : '+ht.away,'match-note'));
- b.onclick=()=>show(x);const star=el('button',favorites.has(key)?'★':'☆','star'+(favorites.has(key)?' on':''));star.setAttribute('aria-label','관심 경기 변경');star.setAttribute('aria-pressed',String(favorites.has(key)));star.onclick=()=>{favorites.has(key)?favorites.delete(key):favorites.add(key);put('football:v43:liveFavorites',[...favorites]);render()};wrap.append(b,star);list.append(wrap)}
+ b.onclick=()=>show(x);const star=el('button',favorites.has(key)?'★':'☆','star'+(favorites.has(key)?' on':''));star.setAttribute('aria-label','관심 경기 변경');star.setAttribute('aria-pressed',String(favorites.has(key)));star.onclick=()=>{favorites.has(key)?favorites.delete(key):favorites.add(key);put('football:v43:liveFavorites',[...favorites]);render()};Board.index(star,i);wrap.append(b,star);list.append(wrap)}
  if(filtered.length>200)list.append(el('p','처음 200경기만 표시 · 리그 또는 팀 검색으로 좁혀보세요.','muted'));
 }
 async function refresh(force=false,keep=false){

@@ -34,6 +34,16 @@ for(const script of [...files.matchAll(/<script src="([^?"]+)\?v=[^"]+"><\/scrip
 const pause=ms=>new Promise(r=>setTimeout(r,ms));
 (async()=>{
  await pause(50);
+ const board=ids.get('matches');
+ const choose=label=>board.children[0].children.find(x=>x.textContent===label).click();
+ choose('언더오버');assert.match(board.textContent,/2.5골/);
+ choose('최근 전적');assert.match(board.textContent,/오른쪽이 최신/);
+ choose('국내 배당');assert.match(board.textContent,/미입력/);
+ choose('간단히');assert.doesNotMatch(board.textContent,/미입력/);
+ choose('승무패');assert.match(board.textContent,/예측/);
+ ids.get('period').value='past';ids.get('period').onchange();
+ const count=board.children.length;board.children.at(-1).click();assert.ok(board.children.length>count);
+ ids.get('period').value='upcoming';ids.get('period').onchange();
  let r=JSON.parse(storage.get('football:v2:records'));assert.equal(r.length,6);assert.deepEqual(r.find(x=>x.id===saved.id).actual,old.score.ft);assert.deepEqual(r.find(x=>x.id===saved.id).pred,saved.pred);
  tabs.find(x=>x.dataset.tab==='performance').click();assert.match(ids.get('perfStatus').textContent,/채점 완료 1경기/);assert.equal(ids.get('perfKPIs').children.length,10);assert.ok(ids.get('perfChart').width>200);
  ids.get('perfCalibrationMode').value='over';ids.get('perfCalibrationMode').onchange();assert.match(ids.get('perfECE').textContent,/ECE/);
