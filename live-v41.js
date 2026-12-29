@@ -40,8 +40,8 @@ async function refresh(force=false,keep=false){
   if(data===null)throw err||Error('API 미인증 · 설정에서 키를 인증하세요.');
   entries=data.filter(x=>fmt(x.fixture,'day')===day);loaded=day;
   if(source==='fd'){auto=false;$('liveAuto').setAttribute('aria-pressed','false');$('liveAuto').disabled=true;$('liveAuto').textContent='무료 지연 점수 · 수동 갱신';status.textContent='Football-data.org · 지연 점수 (실시간 아님) · '+entries.length+'경기'}
-  else{ $('liveAuto').disabled=false;$('liveAuto').textContent=auto?'자동 갱신 켜짐 · 2분':'자동 갱신 꺼짐';if(!entries.length){fallback(day);status.textContent='API 해당 날짜 응답 없음 · 공급 범위 또는 경기 없음 · 선택 리그 공개 기록만 표시';}else status.textContent='API-Football · '+fmt(new Date().toISOString(),'time')+' KST 조회 · '+entries.length+'경기';}
- }catch(e){if(token!==request)return;fallback(day);loaded=day;status.textContent=String(e.message||'API 조회 실패')+' · 선택 리그 공개 기록으로 대체 (라이브 아님)';}
+  else{ $('liveAuto').disabled=false;$('liveAuto').textContent=auto?'자동 갱신 켜짐 · 2분':'자동 갱신 꺼짐';if(!entries.length){fallback(day);status.textContent='API 해당 날짜 응답 없음 · 공급 범위 또는 경기 없음 · 표시 중인 리그의 공개 기록만 표시';}else status.textContent='API-Football · '+fmt(new Date().toISOString(),'time')+' KST 조회 · '+entries.length+'경기';}
+ }catch(e){if(token!==request)return;fallback(day);loaded=day;status.textContent=String(e.message||'API 조회 실패')+' · 표시 중인 리그의 공개 기록으로 대체 (라이브 아님)';}
  finally{if(token===request){pending=false;$('liveRefresh').disabled=false;globalThis.Performance47?.scoreLive(entries);render();if(keep&&current){const latest=entries.find(x=>x.fixture.id===current.fixture.id);if(latest){current=latest;const label=detail.querySelector('.score-number');if(label)label.textContent=scoreText(latest);const tag=detail.querySelector('.detail-meta .state-tag');if(tag){tag.textContent=stateTag(latest.fixture.status?.short,latest.fixture.status?.elapsed).textContent;tag.className=stateTag(latest.fixture.status?.short,latest.fixture.status?.elapsed).className;}}}}}
 }
 function pitch(box,lineup,title){
@@ -114,5 +114,5 @@ $('prevDay').onclick=()=>shift(-1);$('nextDay').onclick=()=>shift(1);$('todayLiv
 $('liveAuto').onclick=()=>{auto=!auto;$('liveAuto').setAttribute('aria-pressed',String(auto));$('liveAuto').textContent=auto?'자동 갱신 켜짐 · 2분':'자동 갱신 꺼짐';if(auto&&$('liveDate').value===date()&&ProviderV3.active())refresh(false,true)};
 setInterval(()=>{if(auto&&!document.hidden&&!$('live').hidden&&$('liveDate').value===date()&&ProviderV3.active()&&entries.some(x=>!x.public&&(playing.has(x.fixture.status?.short)||x.fixture.status?.short==='NS'&&Math.abs(Korean.epoch(x.fixture)-Date.now())<30*60000)))refresh(true,true)},120000);
 function reset(){$('liveAuto').disabled=false;$('liveAuto').textContent=auto?'자동 갱신 켜짐 · 2분':'자동 갱신 꺼짐';$('live').classList.toggle('detail-open',false);request++;detailRev++;loaded='';pending=false;entries=[];current=null;list.replaceChildren();detail.replaceChildren(el('h2','경기 상세'));status.textContent='날짜별 경기 조회 대기';$('liveRefresh').disabled=false}
-return {open(){if(loaded!==$('liveDate').value)refresh();else render()},goToDate(d){$('liveDate').value=d;loaded=''},reset,formGraph,redraw:render};
+return {syncPublic(){if(source==='public'&&loaded&&!pending){fallback(loaded);render();status.textContent='공개 기록 · '+entries.length+'경기 · 실시간 아님'}},open(){if(loaded!==$('liveDate').value)refresh();else render()},goToDate(d){$('liveDate').value=d;loaded=''},reset,formGraph,redraw:render};
 })();globalThis.Live41=Live41;

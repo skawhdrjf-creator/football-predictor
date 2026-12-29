@@ -213,3 +213,7 @@
 }
 
 #matches,#liveList{grid-template-columns:minmax(0,1fr)}
+.scope49{width:100%;margin-bottom:12px;font-weight:700}
+#coverage{margin:0 0 10px;padding:0;border:none;background:var(--board-soft);border-radius:5px}
+#coverage summary{font-size:12px;color:var(--accent);padding:8px;cursor:pointer}
+#leagueCoverage div{padding:7px 9px;border-top:1px solid var(--border);font-size:11px}

@@ -19,16 +19,16 @@ const Performance47=(()=>{
   if(!newRows?.length){visibleRender();return;}
   const scored=scoreRows(newRows);
   if(auto()){
-   const now=Date.now(),last=E.dayKST(now+7*86400000),records=read(),training=E.asOfRows(newRows,now);let added=0;
+   const now=Date.now(),last=E.dayKST(now+7*86400000),records=read(),training=new Map();for(const g of E.asOfRows(newRows,now)){if(!training.has(g.league))training.set(g.league,[]);training.get(g.league).push(g)}let added=0;
    for(const m of newRows){
     if(m.date>last||!E.canSave(m,now)||matchRecord(m,records))continue;
-    const pred=ModelV3.predict(training,m),r=E.snapshot(m,pred,now,'auto',recordMarket(m));
+    const pred=ModelV3.predict(training.get(m.league)||[],m),r=E.snapshot(m,pred,now,'auto',recordMarket(m));
     if(r){records.unshift(r);added++;}
    }
    if(added&&persist(records))lastMessage='사전 예측 '+added+'경기 자동 저장'+(scored?' · '+scored+'경기 채점 완료':'');
   }
   visibleRender();
-  void backgroundPending(newRows[0]?.league);
+  if(!allMode())void backgroundPending(newRows[0]?.league);
  }
  async function backgroundPending(exclude){
   const now=Date.now();if(backgroundBusy||working||document.hidden||!navigator.onLine||$('settle').disabled||now-lastOtherPoll<30*60000)return;
@@ -39,8 +39,8 @@ const Performance47=(()=>{
   try{const data=await loadLeague(code);if(scoreRows(data.rows)){renderRecords();visibleRender();}}catch{}finally{backgroundBusy=false;}
  }
  async function backgroundCurrent(){
-  if(backgroundBusy||$('settle').disabled)return;const code=$('league').value;backgroundBusy=true;
-  try{const data=await loadLeague(code);if($('league').value===code){processLeague(data.rows);renderRecords();}}catch{}finally{backgroundBusy=false;}
+  if(backgroundBusy||$('settle').disabled)return;const code=scopeCode();backgroundBusy=true;
+  try{const data=await loadLeague(code);if(scopeCode()===code){processLeague(data.rows);renderRecords();}}catch{}finally{backgroundBusy=false;}
   void backgroundPending(code);
  }
  function save(m,p){
@@ -141,7 +141,7 @@ const Performance47=(()=>{
  }
  async function runHistory(){
   if(working)return;working=true;const button=$('perfRun'),code=$('perfHistoryLeague').value,limit=Number($('perfLimit').value);button.disabled=true;historical=null;$('perfStatus').textContent='시간순 검증 데이터 수집 중…';
-  try{let data=code===$('league').value&&!busy&&rows.length?rows:null;if(!data)data=(await loadLeague(code)).rows;
+  try{let data=!busy&&leagueRows(code).length&&scopeCode()===code?leagueRows(code):null;if(!data)data=(await loadLeague(code)).rows;
    $('perfStatus').textContent='과거 경기에서 사전 정보만 이용해 계산 중…';
    await new Promise(r=>setTimeout(r,30));
    historical={...E.backtest(data,date(),limit),code};render();
@@ -151,8 +151,8 @@ const Performance47=(()=>{
  }
  function bind(){
   for(const [code,name] of leagues){for(const id of ['perfLeague','perfHistoryLeague']){const o=el('option',name);o.value=code;$(id).append(o);}}
-  $('perfHistoryLeague').value=$('league').value;
-  $('perfActual').onclick=()=>{mode='actual';render();};$('perfHistory').onclick=()=>{mode='history';$('perfHistoryLeague').value=$('league').value;render();};
+  $('perfHistoryLeague').value=scopeCode();
+  $('perfActual').onclick=()=>{mode='actual';render();};$('perfHistory').onclick=()=>{mode='history';$('perfHistoryLeague').value=scopeCode();render();};
   $('perfAuto').onclick=()=>{if(!put(AUTO,!auto()))lastMessage='설정 저장 실패';else if(auto())processLeague(rows);renderRecords();render();};
   $('perfLeague').onchange=render;$('perfDays').onchange=render;$('perfCalibrationMode').onchange=render;
   $('perfRun').onclick=runHistory;
