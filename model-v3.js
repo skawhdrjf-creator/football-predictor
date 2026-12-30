@@ -45,6 +45,17 @@ function predict(rows,m){
  return blendElo({...old,...base.probabilities(lh,la),version:'3.0',baselineV2:{p:old.p,over:old.over,under:old.under,lh:old.lh,la:old.la,best:old.best},context:{home:h,away:a,h2h,restEffect:adjust}},rs,m);
 }
 function compare(rows,today){const list=rows.filter(m=>m.date<today&&base.validScore(m.score)).sort((a,b)=>a.date.localeCompare(b.date)).slice(-100);const pairs=list.map(m=>({old:base.predict(rows,m),next:predict(rows,m),score:m.score})).filter(x=>x.old&&x.next);return {v2:base.metrics(pairs.map(x=>({pred:x.old,score:x.score}))),v3:base.metrics(pairs.map(x=>({pred:x.next,score:x.score})))}}
-const api={predict,compare,summarize,days,past};
+function drawCandidate(p){
+ return p.p[1]>=.265&&Math.abs(p.p[0]-p.p[2])<=.080000000001
+}
+function tieScore(p){
+ let top=0,best=0,prob=Math.exp(-p.lh-p.la);
+ for(let i=0;i<=35;i++){
+  if(prob>best){top=i;best=prob}
+  prob*=p.lh*p.la/((i+1)*(i+1))
+ }
+ return {score:top+' : '+top,prob:best}
+}
+const api={drawCandidate,tieScore,predict,compare,summarize,days,past};
 if(typeof module==='undefined')root.ModelV3=api;else module.exports=api;
 })(globalThis);

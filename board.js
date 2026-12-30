@@ -1,15 +1,31 @@
 'use strict';
 const Board=(()=>{
  let mode='승무패',limit=80,signature='';
- function controls(box,items,key){
+ const cache=new WeakMap();
+ function prediction(m,history){
+  if(m.score||m.liveScore||m.apiStatus&&m.apiStatus!=='NS')return null;
+  const prev=cache.get(m);
+  if(prev&&prev.day===date()&&prev.data===rows)return prev.p;
+  const p=ModelV3.predict(history,m);cache.set(m,{day:date(),data:rows,p});return p
+ }
+ function controls(box,items,key,history){
   if(key!==signature){signature=key;limit=80}
   const bar=el('div',null,'markets');
-  for(const label of ['승무패','언더오버','최근 전적','국내 배당','간단히']){
+  for(const label of ['승무패','무승부','언더오버','최근 전적','국내 배당','간단히']){
    const b=el('button',label);b.setAttribute('aria-pressed',String(mode===label));
-   b.onclick=()=>{mode=label;renderMatches()};bar.append(b)
+   b.onclick=()=>{mode=label;limit=80;renderMatches()};bar.append(b)
   }
   box.append(bar,el('small',items.length+'경기 · 왼쪽은 목록 순번'+(mode==='최근 전적'?' · 오른쪽이 최신':'') ,'board-note'));
-  return items.slice(0,limit)
+  if(mode!=='무승부')return items.slice(0,limit);
+  if($('period').value==='past'){
+   box.append(el('small','종료 경기 · 무승부 결과는 점수로 표시합니다.','board-note'));
+   return items.slice(0,limit)
+  }
+  box.append(el('small','날짜별 무승부 확률순 · 접전 표시 기준은 무 26.5% 이상, 홈·원정 승률 차이 8%p 이내입니다.','board-note'));
+  let end=Math.min(limit,items.length);
+  while(end<items.length&&items[end].date===items[end-1].date)end++;
+  const list=items.slice(0,end).map(m=>({m,v:prediction(m,history(m.league))?.p[1]??-1}));
+  return list.sort((a,b)=>a.m.date.localeCompare(b.m.date)||b.v-a.v).slice(0,limit).map(x=>x.m)
  }
  function more(box,count){
   if(count<=limit)return;
@@ -36,15 +52,31 @@ const Board=(()=>{
   if(odds)b.append(odds);
   if(mode==='국내 배당'){if(!odds)b.append(el('small','미입력 · 경기 상세에서 입력','match-note'));return}
   if(m.score||s!=='NS')return;
-  const p=ModelV3.predict(history,m);
+  const p=prediction(m,history);
   if(!p){b.append(el('small','예측 자료 부족','match-note'));return}
+  const candidate=ModelV3.drawCandidate(p);
+  const winner=['홈승','무승부','원정승'][Model.top(p.p)];
+  if(mode==='무승부'){
+   const tie=ModelV3.tieScore(p),line=el('div',null,'tie51');
+   line.append(el('strong','무승부 '+pct(p.p[1])),el('span',tie.score+' · '+pct(tie.prob)),el('small',winner+' 우세'));
+   b.append(line,el('small',(candidate?'접전 · ':'')+'홈승 '+pct(p.p[0])+' · 원정승 '+pct(p.p[2])+' · 동점 중 최빈 점수 표시','match-note'));
+   if([p.context.home,p.context.away].some(x=>!x.lastDate||ModelV3.days(m.date,x.lastDate)>14))b.append(el('small','최근 기록 공백 · 참고용','match-note'));
+   return
+  }
   const strip=el('div',null,'line48'),total=mode==='언더오버';
   strip.append(el('small',total?'2.5골':'예측'));
   const values=total?[p.under,p.over]:p.p;
   values.forEach((v,i)=>{
-   const cell=el('span',null,v===Math.max(...values)?'fav48':'');
+   const cell=el('span',null,v===Math.max(...values)?'fav48':!total&&i===1&&candidate?'candidate51':'');
    cell.append(el('small',(total?['언더','오버']:['승','무','패'])[i]),el('b',pct(v)));strip.append(cell)
-  });b.append(strip)
+  });b.append(strip);
+  if(!total){
+   const tied=p.best[0]===p.best[1];
+   const info=el('div',null,'reason51');
+   info.append(el('small',winner+' 우세'),el('small','최빈 점수 '+p.best.join(' : ')+(tied?' 동점':'')));
+   if(candidate)info.append(el('strong','무승부 후보'));
+   b.append(info)
+  }
  }
  function menu(box){
   const bar=el('div',null,'jump48');box.append(bar);

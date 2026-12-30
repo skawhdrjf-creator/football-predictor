@@ -240,3 +240,10 @@
 .draw-panel>strong{color:var(--accent)}
 .draw-panel .prediction-cell{flex-wrap:wrap;background:var(--panel)}
 .draw-panel>small{display:block;margin-top:6px;font-size:11px}
+.reason51,.tie51{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:4px 10px;font-size:12px;margin:6px auto 0}
+.reason51 small,.tie51 small{font-size:11px}
+.reason51 strong,.tie51 strong,.line48 .candidate51{color:var(--gold);font-weight:750}
+.line48 .candidate51{border-color:var(--gold)}
+.tie51{background:var(--board-soft);border:1px solid var(--board-edge);padding:6px 3px;border-radius:4px;justify-content:space-around}
+.tie51 strong{font-size:14px}
+@media(max-width:440px){.markets{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}.markets button{min-height:34px;font-size:12px;border-bottom:1px solid var(--board-edge)}}

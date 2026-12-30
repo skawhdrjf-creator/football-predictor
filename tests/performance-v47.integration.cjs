@@ -49,6 +49,8 @@ const pause=ms=>new Promise(r=>setTimeout(r,ms));
  ids.get('teamSearch').value='';league.value='en.1';await league.onchange();
  assert.doesNotMatch(board.textContent,/라리가/);assert.equal(ids.get('standingsLeague').hidden,true);
  const choose=label=>board.children[0].children.find(x=>x.textContent===label).click();
+ choose('무승부');assert.match(board.textContent,/날짜별 무승부 확률순/);assert.match(board.textContent,/동점 중 최빈/);
+ choose('승무패');assert.match(board.textContent,/최빈 점수/);
  choose('언더오버');assert.match(board.textContent,/2.5골/);
  choose('최근 전적');assert.match(board.textContent,/오른쪽이 최신/);
  choose('국내 배당');assert.match(board.textContent,/미입력/);

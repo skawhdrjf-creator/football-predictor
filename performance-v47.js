@@ -136,6 +136,11 @@ const Performance47=(()=>{
    ['검증 완료',String(m.n),'실제 점수 있는 경기'],['승무패 적중률',pct(m.accuracy),'높을수록 좋음'],['Brier 점수',fmt(m.brier),'승무패 · 0~2'],['로그 손실',fmt(m.logloss),'승무패 · 낮을수록 좋음'],['확률 보정 오차',ece===null?'—':(ece*100).toFixed(1)+'%p','최고 확률 ECE · 낮을수록'],['언더/오버 적중률',pct(m.ou),'2.5골 기준'],['O/U Brier',fmt(m.ouBrier),'2.5골 기준 · 0~1'],['O/U 로그 손실',fmt(m.ouLogloss),'2.5골 기준'],['득점 MAE',m.goalMAE===null?'—':m.goalMAE.toFixed(2)+'골','팀당 평균 절대 오차'],['득점 RMSE',m.goalRMSE===null?'—':m.goalRMSE.toFixed(2)+'골','큰 오차에 더 큰 벌점']
   ].map(v=>textMetric(...v)));
   paintCalibration(items);paintGroups(items);comparison(items,h);
+  const candidates=items.filter(x=>ModelV3.drawCandidate(x.pred)),hits=candidates.filter(x=>x.score[0]===x.score[1]).length;
+  const draws=items.filter(x=>x.score[0]===x.score[1]).length;
+  $('perfCompare').append(el('h3','무승부 후보 검증'),el('p','무 26.5% 이상 · 홈승과 원정승 차이 8%p 이내 · 선택한 기록에 동일 기준으로 재계산','muted'),
+   table(['구분','경기','실제 무','무승부 비율'],[['전체',items.length,draws,items.length?pct(draws/items.length):'—'],['접전 후보',candidates.length,hits,candidates.length?pct(hits/candidates.length):'—']]));
+
   if(!h){const versions=E.groups(items,x=>x.record.modelVersion||x.pred.version||'기존 기록');$('perfVersion').replaceChildren(table(['저장 모델','경기','적중률','Brier','로그 손실'],versions.map(x=>[x.key,x.n,pct(x.accuracy),fmt(x.brier),fmt(x.logloss)])));}else $('perfVersion').replaceChildren();
   $('perfVersionCard').hidden=h;
  }

@@ -142,7 +142,7 @@ function renderMatches(){
  const history=code=>{if(!histories.has(code))histories.set(code,Evaluation47.asOfRows(leagueRows(code),now));return histories.get(code)};
  Picks.draw(matches,history);
  if(!matches.length){box.append(el('p',busy?'데이터 확인 중…':'조건에 맞는 경기 데이터가 없습니다. 검색 또는 기간을 변경하세요.','muted'));return}
- const shown=Board.controls(box,matches,JSON.stringify([period,q,only,$('league').value]));let lastDay='';
+ const shown=Board.controls(box,matches,JSON.stringify([period,q,only,$('league').value]),history);let lastDay='';
  for(const [i,m] of shown.entries()){if(lastDay!==m.date+m.kst){lastDay=m.date+m.kst;box.append(el('h3',(m.kst===false?'현지 날짜 · ':'한국 시간 · ')+m.date+' ('+'일월화수목금토'[new Date(m.date+'T12:00:00Z').getUTCDay()]+')','date-divider'))}const wrap=el('div',null,'match-wrap'),b=el('button',null,'match'),k=Model.key(m);b.classList.toggle('selected',Boolean(selected?.m&&Model.key(selected.m)===k));
  const s=['api','fd'].includes(m.source)?m.apiStatus:Model.validScore(m.score)?'FT':m.date<today?'UNKNOWN':'NS';
  const head=el('div',null,'match-meta');head.append(el('small',names[m.league]),stateTag(s,m.elapsed),el('small',Korean.matchTime(m)));
@@ -153,17 +153,20 @@ function renderMatches(){
  Board.more(box,matches.length)
 }
 function probabilityCard(box,p){
+ const scores=AnalyticsV4.distribution(p.lh,p.la).scores;
  const probabilities=el('div',null,'prob');
  ['홈승','무승부','원정승'].forEach((s,i)=>{const a=el('div');a.append(el('b',pct(p.p[i])),el('small',s));probabilities.append(a)});
- const strip=el('div',null,'prob-strip');p.p.forEach((v,i)=>{const f=el('span');f.className='prob-seg seg'+i;f.style.width=pct(v);f.title=['홈승','무승부','원정승'][i]+' '+pct(v);strip.append(f)});box.append(probabilities,strip,el('small','가장 가능성 높은 개별 스코어'),el('div',p.best.join(' : '),'score'),el('p','예상 득점 '+p.lh.toFixed(2)+' : '+p.la.toFixed(2),'muted'));
+ const strip=el('div',null,'prob-strip');p.p.forEach((v,i)=>{const f=el('span');f.className='prob-seg seg'+i;f.style.width=pct(v);f.title=['홈승','무승부','원정승'][i]+' '+pct(v);strip.append(f)});box.append(probabilities,strip,el('strong','승무패 1순위 · '+['홈승','무승부','원정승'][Model.top(p.p)]+' '+pct(Math.max(...p.p))),el('p','가장 가능성 높은 개별 스코어 · '+pct(scores.find(x=>x.h===p.best[0]&&x.a===p.best[1]).p),'muted'),el('div',p.best.join(' : '),'score'),el('p','예상 득점 '+p.lh.toFixed(2)+' : '+p.la.toFixed(2),'muted'));
  const r=el('div',null,'row');r.append(el('strong','오버 2.5 '+pct(p.over)),el('strong','언더 2.5 '+pct(p.under)));const meter=el('div',null,'meter'),fill=el('i');fill.style.width=pct(p.over);meter.append(fill);box.append(r,meter);
- const draws=AnalyticsV4.distribution(p.lh,p.la).scores.filter(x=>x.h===x.a).slice(0,3);
+ const draws=scores.filter(x=>x.h===x.a).slice(0,3);
  const panel=el('div',null,'draw-panel'),cells=el('div',null,'prediction-strip');
  panel.append(el('strong','무승부 확률 '+pct(p.p[1])));
  for(const x of draws){
   const c=el('span',null,'prediction-cell');c.append(el('b',x.h+' : '+x.a),el('small',pct(x.p)));cells.append(c)
  }
- panel.append(cells,el('small','전체 경기 결과 중 각 동점 스코어의 확률 · 상위 3개'));box.append(panel);
+ panel.append(cells,el('small','전체 경기 결과 중 각 동점 스코어의 확률 · 상위 3개'));if(ModelV3.drawCandidate(p))panel.append(el('p','무승부 후보 · 무 26.5% 이상, 홈과 원정 승률 차이 8%p 이내입니다.','muted'));
+ if(p.best[0]===p.best[1]&&Model.top(p.p)!==1)panel.append(el('p','개별 점수로는 동점이 가장 흔하지만 승무패는 같은 결과의 점수를 모두 합산합니다.','muted'));
+ box.append(panel);
 }
 function showAnalysis(m){
  if(allMode()&&focusCode!==m.league)setScope(m.league);const rows=leagueRows(m.league);

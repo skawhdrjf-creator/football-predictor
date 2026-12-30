@@ -18,6 +18,8 @@ for(const y of [2024,2025]){
  for(const m of test){const p=V.predict(rows,m);if(p)data.push([p.baselineV3,p,m.score])}all.push(...data);console.log(l,data.length,metrics(data))}
  console.log(y,all.length,metrics(all))
  const draws=list=>list.filter(([,p,s])=>s[0]===s[1]).length;
+ const close=all.filter(([,p])=>V.drawCandidate(p));
+ console.log('draw candidates, actual draws, original hits',close.length,draws(close),close.filter(([,p,s])=>M.top(p.p)===M.outcome(s)).length);
  const high=all.filter(([,p])=>p.p[1]>=0.30);
  console.log('draws overall, n, draws >=30%, n',draws(all),all.length,draws(high),high.length)
 }
